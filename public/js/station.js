@@ -20,6 +20,13 @@
   let screen = 'start';
   let idleTimer = null;
   let qrTimer = null;
+  // Stations-Schlüssel aus dem Freischalt-Link (#key=…) merken und aus der Adresszeile entfernen
+  let stationKey = '';
+  try {
+    const m = location.hash.match(/key=([\w-]+)/);
+    if (m) { localStorage.setItem('stationKey', m[1]); history.replaceState(null, '', location.pathname + location.search); }
+    stationKey = localStorage.getItem('stationKey') || '';
+  } catch { /* kein Speicher */ }
   const liveCamera = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 
   // Name der Station (für das Admin-Panel): ?name=… oder zufällig, wird gemerkt
@@ -279,7 +286,7 @@
     $('#busy').hidden = false;
     try {
       const q = new URLSearchParams({ share: $('#share').checked ? '1' : '0', station: stationName, frame: frame ? frame.name : '', w: photoBlob.w || '', h: photoBlob.h || '' });
-      const data = await api('/api/photos?' + q, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: photoBlob });
+      const data = await api('/api/photos?' + q, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-Station-Key': stationKey }, body: photoBlob });
       $('#qrImg').hidden = !data.qr; // Download in den Einstellungen abschaltbar
       if (data.qr) $('#qrImg').src = data.qr;
       $('#qrHint').hidden = !data.qr;

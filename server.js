@@ -654,8 +654,21 @@ app.get('/api/events', (req, res) => {
   req.on('close', () => { clients.delete(client); if (isDevice) devicesChanged(); gridCheck(); });
 });
 
+// Fotostationen müssen freigeschaltet sein: Stations-Schlüssel kommt über den Link/QR-Code im Admin-Panel
+if (!db.stationKey) { db.stationKey = crypto.randomBytes(18).toString('base64url'); save(); }
+const stationAllowed = (req) => {
+  const k = String(req.headers['x-station-key'] || '');
+  return isAdmin(req) || (!!k && crypto.timingSafeEqual(sha(k), sha(db.stationKey)));
+};
+app.post('/api/admin/station-key', requireAdmin, (_req, res) => { // neuer Schlüssel: alte Stations-Links gelten nicht mehr
+  db.stationKey = crypto.randomBytes(18).toString('base64url');
+  save();
+  res.json({ ok: true });
+});
+
 // Foto von einer Fotostation
 app.post('/api/photos', express.raw({ type: 'image/jpeg', limit: MAX_PHOTO }), async (req, res) => {
+  if (!stationAllowed(req)) return res.status(401).json({ error: 'Diese Fotostation ist nicht freigeschaltet. Bitte den Stations-QR-Code aus dem Admin-Panel (Übersicht) scannen.' });
   if (!db.settings.stationsEnabled) return res.status(403).json({ error: 'Fotostationen sind pausiert' });
   if (!rateLimit('photo:' + req.socket.remoteAddress, 30, 60_000)) return res.status(429).json({ error: 'Zu viele Fotos, bitte kurz warten' });
   const buf = req.body;
@@ -743,6 +756,8 @@ app.post('/api/admin/login', (req, res) => {
     return res.status(429).json({ error: 'Zu viele Versuche. Bitte später erneut probieren.' });
   }
   const user = db.users.find((u) => u.id === req.body?.userId);
+  // zusätzlich pro Konto begrenzen (gegen Durchprobieren von vielen Geräten aus)
+  if (user && !rateLimit('loginuser:' + user.id, 20, 15 * 60_000)) return res.status(429).json({ error: 'Zu viele Fehlversuche für dieses Konto. Bitte 15 Minuten warten.' });
   const ok = checkPassword(user, req.body?.password);
   if (user && !user.pass) return res.status(401).json({ error: 'Für diesen Benutzer wurde noch kein Passwort vergeben. Der Global Admin kann eines festlegen.' });
   if (!ok) return res.status(401).json({ error: 'Falsches Passwort' });
@@ -761,7 +776,7 @@ app.get('/api/admin/me', (req, res) => {
   res.json({ admin: !!user && user.role !== 'redaktion', editor: !!user, user: user ? publicUser(user) : null });
 });
 
-const validPassword = (pw) => typeof pw === 'string' && pw.length >= 6 && pw.length <= 100;
+const validPassword = (pw) => typeof pw === 'string' && pw.length >= 8 && pw.length <= 100 && !/^(.)\1+$/.test(pw);
 function dropSessions(userId, keepToken) {
   for (const [t, sess] of sessions) if (sess.userId === userId && t !== keepToken) sessions.delete(t);
 }
@@ -778,12 +793,15 @@ function setPassword(user, password) {
 // Im Code steht nur der scrypt-Hash; mit MASTER_PASSWORD lässt sich ein eigenes Master-Passwort festlegen.
 const MASTER = process.env.MASTER_PASSWORD ? hashPassword(process.env.MASTER_PASSWORD)
   : { salt: 'ec3f176f667047a9ad8750b4f066218d', hash: '36158361b6ce36dfc0bf125895c4978b45abc17090b4d9b99b70b1ebac59ac03' };
+const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
 app.post('/api/admin/reset-password', (req, res) => {
   if (!sameOrigin(req)) return res.status(403).json({ error: 'Ungültige Herkunft' });
+  // Nur direkt am Rechner, auf dem die App läuft (http://localhost:…) – nie über das Netzwerk
+  if (!isLocal(req)) return res.status(403).json({ error: 'Passwort zurücksetzen geht nur direkt an dem Rechner, auf dem die Wall of Content läuft (Adresse http://localhost:3000/admin).' });
   if (!rateLimit('reset:' + req.socket.remoteAddress, 5, 15 * 60_000)) return res.status(429).json({ error: 'Zu viele Versuche. Bitte später erneut probieren.' });
   const { master, next } = req.body || {};
   if (!checkPassword({ pass: MASTER }, master)) return res.status(403).json({ error: 'Master-Passwort ist falsch' });
-  if (!validPassword(next)) return res.status(400).json({ error: 'Das neue Passwort muss 6 bis 100 Zeichen lang sein' });
+  if (!validPassword(next)) return res.status(400).json({ error: 'Das neue Passwort muss 8 bis 100 Zeichen lang sein' });
   const g = globalAdmin();
   setPassword(g, next);
   dropSessions(g.id);
@@ -795,7 +813,7 @@ app.post('/api/admin/password', requireEditor, (req, res) => {
   if (!rateLimit('pw:' + req.socket.remoteAddress, 10, 10 * 60_000)) return res.status(429).json({ error: 'Zu viele Versuche' });
   const { current, next } = req.body || {};
   if (!checkPassword(req.user, current)) return res.status(403).json({ error: 'Aktuelles Passwort ist falsch' });
-  if (!validPassword(next)) return res.status(400).json({ error: 'Das neue Passwort muss 6 bis 100 Zeichen lang sein' });
+  if (!validPassword(next)) return res.status(400).json({ error: 'Das neue Passwort muss 8 bis 100 Zeichen lang sein' });
   setPassword(req.user, next);
   dropSessions(req.user.id, cookies(req).woc_admin); // andere Geräte abmelden
   res.json({ ok: true });
@@ -879,7 +897,7 @@ app.get('/api/admin/overview', requireAdmin, async (req, res) => {
       quiz: `http://${host}:${PORT}/quiz`,
       hunt: `${publicBase(req)}/hunt`,
       wall: `http://${host}:${PORT}/`,
-      station: HTTPS_PORT ? `https://${host}:${HTTPS_PORT}/station` : `http://${host}:${PORT}/station`,
+      station: (HTTPS_PORT ? `https://${host}:${HTTPS_PORT}/station` : `http://${host}:${PORT}/station`) + `#key=${db.stationKey}`,
       live: `http://${host}:${PORT}/live`,
       download: publicBase(req),
     },

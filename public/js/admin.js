@@ -62,7 +62,7 @@
   $('#forgotPw').addEventListener('click', async () => {
     const master = prompt('Master-Passwort eingeben – damit wird das Passwort des Global Admins zurückgesetzt:');
     if (!master) return;
-    const next = prompt('Neues Passwort für den Global Admin (mindestens 6 Zeichen):');
+    const next = prompt('Neues Passwort für den Global Admin (mindestens 8 Zeichen):');
     if (!next) return;
     try {
       const r = await api('/api/admin/reset-password', { method: 'POST', json: { master, next } });
@@ -111,7 +111,11 @@
       el('div', {}, el('b', { text: label }), el('a', { href: url, target: '_blank', rel: 'noopener', text: url }), el('small', { class: 'muted', text: hint })));
     $('#urls').replaceChildren(
       urlRow('Wall (großer Bildschirm)', data.urls.wall, 'Im Browser öffnen, Taste F = Vollbild.'),
-      urlRow('Fotostation (Handy/Tablet)', data.urls.station, 'QR-Code mit dem Stations-Handy scannen. Zertifikatswarnung einmalig bestätigen, damit die Kamera funktioniert.'),
+      urlRow('Fotostation (Handy/Tablet)', data.urls.station, 'QR-Code mit dem Stations-Handy scannen – der Link schaltet die Station frei, nicht an Gäste weitergeben. Zertifikatswarnung einmalig bestätigen, damit die Kamera funktioniert.'),
+      el('button', { class: 'btn small', type: 'button', text: '🔑 Stations-Schlüssel erneuern (alle Stationen neu freischalten)', onclick: async () => {
+        if (!confirm('Neuen Schlüssel erzeugen? Alle Fotostationen müssen danach den neuen QR-Code scannen.')) return;
+        await call('/api/admin/station-key', { method: 'POST' }); toast('Neuer Stations-Schlüssel – QR-Code neu scannen'); load();
+      } }),
       urlRow('Quiz (iPad)', data.urls.quiz, 'Zeigt die Wall, bis das Quiz im Tab „Quiz“ gestartet wird.'),
       urlRow('Besucher-App (Gäste-Handys)', data.urls.portal, 'Programm, Challenges, Merch-Shop und Feedback. Den QR-Code kannst du im Tab „Programm“ auch auf der Wall zeigen.'));
     const n = data.grid.cols * data.grid.rows;
@@ -394,7 +398,7 @@
     $('#userForm').hidden = !isGlobal;
     $('#users').replaceChildren(...data.users.map((u) => {
       const mine = u.id === data.me.id;
-      const pw = el('input', { type: 'password', placeholder: 'Neues Passwort (mind. 6 Zeichen)', autocomplete: 'new-password', minLength: 6 });
+      const pw = el('input', { type: 'password', placeholder: 'Neues Passwort (mind. 8 Zeichen)', autocomplete: 'new-password', minLength: 8 });
       const file = el('input', {
         type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true,
         onchange: async () => {
