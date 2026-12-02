@@ -41,7 +41,7 @@ mit dem Handy eingerichtet (Passkey oder Authenticator-App) und ein eigenes Pass
 vom Global Admin ein Übergangspasswort und einen Einrichtungscode.
 
 **Sicherheit:** Pflicht-2FA, verschlüsselte Daten (AES-256-GCM, Schlüssel im macOS-Schlüsselbund), fälschungssicheres
-Protokoll in Supabase, Security Center – Details, Testergebnisse und Wiederherstellung in [docs/SICHERHEIT.md](docs/SICHERHEIT.md).
+Protokoll in Supabase, Security Center – Details, Testergebnisse und Wiederherstellung in [docs/SICHERHEIT.md](docs/SICHERHEIT.md) (auch als [PDF](docs/Wall-of-Content-Sicherheit.pdf)).
 
 Voraussetzung: Node.js 20 oder neuer. Laptop, Stations-Handys und die Handys der Gäste müssen im selben WLAN sein.
 

@@ -7,6 +7,8 @@ behoben wurde, wie man es installiert und was es **nicht** leisten kann. Es rich
 - **Für Betreiber** (Global Admin): Abschnitte 1, 6, 9, 10 und 11.
 - **Für Entwickler:** alles, besonders Abschnitte 3 bis 8 und 12.
 
+Auch als PDF zum Weitergeben: [Wall-of-Content-Sicherheit.pdf](Wall-of-Content-Sicherheit.pdf)
+
 Stand: Dezember 2026 · Sicherheitsupdate auf Branch `claude/wall-of-content-photo-stations-blixdl`
 
 ---
