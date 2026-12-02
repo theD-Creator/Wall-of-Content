@@ -83,24 +83,42 @@
     e.target.value = '';
     if (!file) return;
     if (!confirm(`Sicherung „${file.name}“ einspielen? Der aktuelle Stand wird vorher beiseitegelegt.`)) return;
+    const pw = /\.wocbackup$/i.test(file.name) ? prompt('Passwort der Sicherung:') : '';
+    if (pw === null) return;
+    restore(file, pw, false);
+  });
+  /** Einspielen; verlangt der Server eine Handy-Bestätigung, wird sie eingeholt und der Upload wiederholt. */
+  function restore(file, pw, retried) {
     const bar = $('#restoreProgress');
     bar.hidden = false;
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/admin/backup/restore');
-    xhr.setRequestHeader('Content-Type', 'application/zip');
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    if (pw) xhr.setRequestHeader('X-Backup-Password', encodeURIComponent(pw));
     xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) $('i', bar).style.width = (ev.loaded / ev.total * 100) + '%'; };
     xhr.onload = () => {
       bar.hidden = true;
       let r = {};
       try { r = JSON.parse(xhr.responseText); } catch { /* leer */ }
       if (xhr.status >= 200 && xhr.status < 300) waitForRestart(r);
+      else if (xhr.status === 403 && r.stepUp && !retried) Auth.stepUp(r.methods).then((ok) => ok && restore(file, pw, true));
       else toast(r.error || 'Einspielen fehlgeschlagen', true);
     };
     xhr.onerror = () => { bar.hidden = true; toast('Verbindung abgebrochen', true); };
     xhr.send(file);
-  });
+  }
 
-  $('#backupBtn').addEventListener('click', () => toast('Sicherung wird erstellt – der Download startet gleich.'));
+  $('#backupBtn').addEventListener('click', async () => {
+    const pw = prompt('Passwort für die Sicherung festlegen (mind. 12 Zeichen).\nOhne dieses Passwort lässt sich die Sicherung NICHT öffnen – gut aufbewahren!');
+    if (pw === null) return;
+    if (pw !== prompt('Passwort wiederholen:')) return toast('Die Passwörter stimmen nicht überein', true);
+    try {
+      const { url } = await api('/api/admin/backup/prepare', { method: 'POST', json: { password: pw } });
+      toast('Sicherung wird erstellt – der Download startet gleich.');
+      const a = el('a', { href: url, download: '' });
+      document.body.append(a); a.click(); a.remove();
+    } catch (e) { toast(e.message, true); }
+  });
   $('#tabs').addEventListener('click', (e) => { if (e.target.closest('[data-tab="backup"]')) load(); });
   (window.adminExtensions ||= []).push(() => { if (panel.classList.contains('active') && !loaded) load(); });
 })();

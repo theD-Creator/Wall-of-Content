@@ -42,6 +42,12 @@ const BUILTIN_DIRS = { frames: path.join(ASSETS, 'frames'), backgrounds: path.jo
 const MEDIA_DIR = path.join(USER_ASSETS, 'media'); // Bilder/Videos hier erscheinen automatisch auf der Wall
 const MEDIA_DIRS = [MEDIA_DIR, path.join(ASSETS, 'media')]; // … ebenso im Programmordner (wie bisher)
 const DB_FILE = path.join(DATA, 'db.json');
+const SECURITY_DIR = path.join(DATA, 'security');
+
+// Verschlüsselung im Ruhezustand: Schlüssel liegen getrennt von den Daten (macOS-Schlüsselbund bzw. eigener Ordner)
+const { Keyring, isEncrypted } = require('./lib/security/keyring');
+const keyring = new Keyring().load();
+fs.mkdirSync(SECURITY_DIR, { recursive: true, mode: 0o700 });
 
 // Keine festen Größengrenzen mehr: es zählt nur der freie Speicherplatz. Wer doch eine Grenze will,
 // setzt MAX_UPLOAD_MB. Dateien, die komplett im Arbeitsspeicher landen (Fotos, Profil-/Shop-Bilder), sind
@@ -200,8 +206,28 @@ const emptyQuiz = () => ({
   questions: DEFAULT_QUESTIONS.map(([text, answers, correct]) => ({ id: newId(), text, answers, correct })),
 });
 let db = { settings: defaults(), items: [], assets: { frames: {}, backgrounds: {} }, hunt: emptyHunt(), quiz: emptyQuiz(), users: [], portal: {} };
+let dbWasPlain = false;
+/** db.json lesen; verschlüsselt (Normalfall) oder – bei alten Installationen – noch im Klartext. */
+function readDbFile() {
+  let text;
+  try { text = fs.readFileSync(DB_FILE, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return null; throw e; }
+  const outer = JSON.parse(text);
+  if (isEncrypted(outer)) return JSON.parse(keyring.decrypt(outer, 'woc-db').toString('utf8'));
+  dbWasPlain = true;
+  return outer;
+}
+let rawDb = null;
 try {
-  const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+  rawDb = readDbFile();
+} catch (e) {
+  // Nie mit leerer Datenbank weitermachen, wenn eine vorhandene nicht lesbar ist – das würde Daten überschreiben.
+  console.error(`\n  Die Datenbank ${DB_FILE} kann nicht gelesen werden: ${e.message}\n` +
+    `  Wahrscheinlich fehlt der passende Schlüssel (macOS-Schlüsselbund bzw. ${require('./lib/security/keyring').keyDir()}).\n` +
+    '  Es wurde nichts verändert. Siehe docs/SICHERHEIT.md, Abschnitt „Wiederherstellung“.\n');
+  process.exit(1);
+}
+if (rawDb) try {
+  const raw = rawDb;
   const known = Object.fromEntries(Object.entries(raw.settings || {}).filter(([k]) => Object.hasOwn(SETTINGS, k)));
   db.settings = { ...defaults(), ...known };
   db.hunt = { ...emptyHunt(), ...(raw.hunt || {}) };
@@ -212,8 +238,30 @@ try {
   db.items = Array.isArray(raw.items) ? raw.items : [];
   db.chat = Array.isArray(raw.chat) ? raw.chat : []; // interner Team-Chat
   db.assets = { frames: {}, backgrounds: {}, ...(raw.assets || {}) };
+  if (raw.security && typeof raw.security === 'object') db.security = raw.security;
+  if (raw.stationKey) db.stationKey = raw.stationKey;
 } catch (e) {
-  if (e.code !== 'ENOENT') console.error('Konnte db.json nicht lesen, starte leer:', e.message);
+  console.error('Datenbank fehlerhaft:', e.message);
+  process.exit(1);
+}
+if (dbWasPlain) { // Umstellung auf Verschlüsselung: vorher verschlüsselte Sicherungskopie anlegen
+  const copy = path.join(SECURITY_DIR, `db-vor-verschluesselung-${new Date().toISOString().slice(0, 10)}.json.enc`);
+  fs.writeFileSync(copy, JSON.stringify(keyring.encrypt(JSON.stringify(rawDb), 'woc-db')), { mode: 0o600 });
+  console.log('  Datenbank wird ab jetzt verschlüsselt gespeichert (Sicherungskopie: ' + copy + ').');
+}
+rawDb = null;
+// Ältere Zwischenstände (.vorher-…) enthalten evtl. noch eine unverschlüsselte db.json – ebenfalls verschlüsseln
+for (const n of fs.readdirSync(DATA).filter((x) => x.startsWith('.vorher-'))) {
+  const f = path.join(DATA, n, 'db.json');
+  try {
+    const o = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (!isEncrypted(o)) fs.writeFileSync(f, JSON.stringify(keyring.encrypt(JSON.stringify(o), 'woc-db')), { mode: 0o600 });
+  } catch { /* keine db */ }
+}
+const dbBytes = () => JSON.stringify(keyring.encrypt(JSON.stringify(db), 'woc-db'));
+if (dbWasPlain) { // sofort verschlüsselt schreiben – keine Klartext-Datenbank auf der Platte lassen
+  fs.writeFileSync(DB_FILE + '.tmp', dbBytes(), { mode: 0o600 });
+  fs.renameSync(DB_FILE + '.tmp', DB_FILE);
 }
 
 let saveTimer = null;
@@ -221,10 +269,10 @@ let saving = Promise.resolve();
 function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    const json = JSON.stringify(db, null, 2);
+    const json = dbBytes();
     saving = saving.then(async () => {
       const tmp = DB_FILE + '.tmp';
-      await fsp.writeFile(tmp, json);
+      await fsp.writeFile(tmp, json, { mode: 0o600 });
       await fsp.rename(tmp, DB_FILE);
     }).catch((e) => console.error('Speichern fehlgeschlagen:', e.message));
   }, 150);
@@ -235,9 +283,9 @@ async function flush() {
   if (saveTimer) {
     clearTimeout(saveTimer);
     saveTimer = null;
-    const json = JSON.stringify(db, null, 2);
+    const json = dbBytes();
     saving = saving.then(async () => {
-      await fsp.writeFile(DB_FILE + '.tmp', json);
+      await fsp.writeFile(DB_FILE + '.tmp', json, { mode: 0o600 });
       await fsp.rename(DB_FILE + '.tmp', DB_FILE);
     });
   }
@@ -248,22 +296,12 @@ const clean = (v, max = 60) => (typeof v === 'string' ? v.replace(/[\u0000-\u001
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ------------------------------------------------------------------ */
-/* Admin-Passwort & Sitzungen                                          */
+/* Benutzer, Anmeldung & Sitzungen  → lib/security/auth.js             */
 /* ------------------------------------------------------------------ */
 const pwFile = path.join(DATA, 'admin-password.txt');
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
-function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  return { salt, hash: crypto.scryptSync(String(password), salt, 32).toString('hex') };
-}
-function checkPassword(user, password) {
-  // immer rechnen, damit die Antwortzeit nichts über vorhandene Passwörter verrät
-  const pass = (user && user.pass) || { salt: 'x', hash: '00'.repeat(32) };
-  const got = crypto.scryptSync(String(password ?? ''), pass.salt, 32);
-  return crypto.timingSafeEqual(got, Buffer.from(pass.hash, 'hex')) && !!(user && user.pass);
-}
 
-// Benutzer des Admin-Panels. Der Global Admin verwaltet die anderen und vergibt ihre Passwörter.
+// Benutzer des Admin-Panels. Der Global Admin verwaltet die anderen; Passwörter vergibt er, die 2FA richtet jeder selbst ein.
 if (!db.users.length) {
   db.users = [
     { id: 'david-r', name: 'David R.', role: 'global', avatar: 'david-r.svg', pass: null },
@@ -274,29 +312,28 @@ if (!db.users.length) {
   ];
 }
 const globalAdmin = () => db.users.find((u) => u.role === 'global') || db.users[0];
-let startPassword = null; // nur gesetzt, solange das Startpasswort des Global Admins noch gilt
+// Startpasswort nur bei einer frischen Installation: zufällig, steht in admin-password.txt (nur lesbar für den
+// Benutzer) und muss bei der ersten Anmeldung – direkt am Server-Rechner, zusammen mit der 2FA-Einrichtung –
+// geändert werden. Kein Master-Passwort, kein ADMIN_PASSWORD mehr.
+let startPassword = null;
 {
   const g = globalAdmin();
-  if (process.env.ADMIN_PASSWORD) {
-    g.pass = hashPassword(process.env.ADMIN_PASSWORD); // dient auch als Notfall-Zurücksetzung
-  } else {
-    try { startPassword = fs.readFileSync(pwFile, 'utf8').trim() || null; } catch { /* keins */ }
-    if (!g.pass || (startPassword && !checkPassword(g, startPassword))) {
-      if (!g.pass) {
-        if (!startPassword) {
-          startPassword = crypto.randomBytes(9).toString('base64url');
-          fs.writeFileSync(pwFile, startPassword + '\n', { mode: 0o600 });
-        }
-        g.pass = hashPassword(startPassword);
-      } else {
-        startPassword = null; // Datei ist veraltet
-      }
+  const legacyMatch = (u, pw) => !!(u.pass && !u.pass.alg && u.pass.salt && crypto.timingSafeEqual(
+    crypto.scryptSync(String(pw), u.pass.salt, 32), Buffer.from(u.pass.hash, 'hex')));
+  try { startPassword = fs.readFileSync(pwFile, 'utf8').trim() || null; } catch { /* keins */ }
+  if (!g.pass) {
+    if (!startPassword) {
+      startPassword = crypto.randomBytes(12).toString('base64url');
+      fs.writeFileSync(pwFile, startPassword + '\n', { mode: 0o600 });
     }
+    const salt = crypto.randomBytes(16).toString('hex'); // wird beim ersten Login auf scrypt N=2^17 aufgewertet
+    g.pass = { salt, hash: crypto.scryptSync(startPassword, salt, 32).toString('hex') };
+  } else if (startPassword && !legacyMatch(g, startPassword)) {
+    startPassword = null; // Datei ist veraltet
+    fs.rmSync(pwFile, { force: true });
   }
+  if (process.env.ADMIN_PASSWORD) console.warn('  Hinweis: ADMIN_PASSWORD wird aus Sicherheitsgründen nicht mehr unterstützt (siehe docs/SICHERHEIT.md).');
 }
-const sessions = new Map(); // token -> { userId, exp }
-const SESSION_MS = 12 * 60 * 60 * 1000;
-
 function cookies(req) {
   const out = {};
   for (const part of (req.headers.cookie || '').split(';')) {
@@ -305,43 +342,16 @@ function cookies(req) {
   }
   return out;
 }
-function currentUser(req) {
-  const token = cookies(req).woc_admin;
-  const sess = token && sessions.get(token);
-  if (!sess) return null;
-  if (sess.exp < Date.now()) { sessions.delete(token); return null; }
-  return db.users.find((u) => u.id === sess.userId) || null;
-}
-// Die Rolle „redaktion“ darf nur Moments posten (Live-Kamera), nicht ins Admin-Panel.
-const isAdmin = (req) => { const u = currentUser(req); return !!u && u.role !== 'redaktion'; };
-function requireEditor(req, res, next) {
-  const u = currentUser(req);
-  if (!u) return res.status(401).json({ error: 'Nicht angemeldet' });
-  if (req.method !== 'GET' && !sameOrigin(req)) return res.status(403).json({ error: 'Ungültige Herkunft' });
-  req.user = u;
-  next();
-}
-const publicUser = (u) => ({
-  id: u.id, name: u.name, role: u.role, hasPassword: !!u.pass,
-  avatar: u.avatar ? `/assets/avatars/${encodeURIComponent(u.avatar)}` : null,
-});
-function sameOrigin(req) {
-  const origin = req.headers.origin;
-  if (!origin) return true;
-  try { return new URL(origin).host === req.headers.host; } catch { return false; }
-}
-function requireAdmin(req, res, next) {
-  if (!isAdmin(req)) return res.status(currentUser(req) ? 403 : 401).json({ error: currentUser(req) ? 'Die Redaktion hat nur Zugriff auf die Live-Kamera' : 'Nicht angemeldet' });
-  if (req.method !== 'GET' && !sameOrigin(req)) return res.status(403).json({ error: 'Ungültige Herkunft' });
-  req.user = currentUser(req);
-  next();
-}
-function requireGlobal(req, res, next) {
-  requireAdmin(req, res, () => {
-    if (req.user.role !== 'global') return res.status(403).json({ error: 'Das darf nur der Global Admin' });
-    next();
-  });
-}
+// Die eigentliche Prüfung steckt in lib/security/auth.js (wird weiter unten mit der App verbunden)
+let sec = null;
+const currentUser = (req) => sec.currentUser(req);
+const isAdmin = (req) => sec.isAdmin(req);
+const requireEditor = (req, res, next) => sec.requireEditor(req, res, next);
+const requireAdmin = (req, res, next) => sec.requireAdmin(req, res, next);
+const requireGlobal = (req, res, next) => sec.requireGlobal(req, res, next);
+const stepUp = (ms) => (req, res, next) => sec.requireStepUp(ms)(req, res, next);
+const publicUser = (u) => sec.publicUser(u);
+const sameOrigin = (req) => sec.sameOrigin(req);
 
 // Einfaches Rate-Limit im Speicher
 const buckets = new Map();
@@ -354,7 +364,6 @@ function rateLimit(key, max, windowMs) {
 setInterval(() => {
   const now = Date.now();
   for (const [k, b] of buckets) if (b.reset < now) buckets.delete(k);
-  for (const [t, sess] of sessions) if (sess.exp < now) sessions.delete(t);
   for (const [id, q] of quizSessions) if (q.expires < now) quizSessions.delete(id);
 }, 60_000).unref();
 
@@ -403,12 +412,18 @@ function limiter(max) {
     },
   });
 }
-async function saveStream(req, dest, max) {
+const filetype = require('./lib/security/filetype');
+/** Upload speichern; mit expectType wird der tatsächliche Inhalt geprüft (Magic Bytes), nicht nur der Content-Type. */
+async function saveStream(req, dest, max, expectType) {
   try {
     await pipeline(req, limiter(max), fs.createWriteStream(dest, { flags: 'wx' }));
   } catch (e) {
     await fsp.rm(dest, { force: true });
     throw e;
+  }
+  if (expectType && !(await filetype.checkFile(dest, expectType))) {
+    await fsp.rm(dest, { force: true });
+    throw Object.assign(new Error('Der Dateiinhalt passt nicht zum Dateityp – Upload abgelehnt'), { status: 415 });
   }
 }
 /** Hashtags vereinheitlichen: „#Wort“, ohne Leer-/Sonderzeichen, max. 8 Stück. */
@@ -555,6 +570,12 @@ app.use((req, res, next) => {
   next();
 });
 
+// Mitarbeiter-Seiten (Admin, Live-Kamera, Team-Chat) nur verschlüsselt – außer direkt am Server-Rechner
+app.use(['/admin', '/live', '/chat'], (req, res, next) => {
+  if (req.secure || sec.isLocal(req) || !HTTPS_PORT) return next();
+  res.redirect(302, `https://${req.hostname}:${HTTPS_PORT}${req.originalUrl}`);
+});
+
 // Hochgeladene Dateien nie als aktives Dokument ausführen lassen
 const passive = (res) => res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
 app.use('/media', express.static(UPLOADS, { index: false, dotfiles: 'deny', maxAge: '7d', immutable: true, setHeaders: passive }));
@@ -601,6 +622,7 @@ const FONT_FILES = {
   'dm-sans-latin-ext.woff2': '@fontsource-variable/dm-sans/files/dm-sans-latin-ext-wght-normal.woff2',
 };
 // Wiedergabe des OBS-Livestreams im Browser (mpegts.js, Apache-2.0)
+app.get('/vendor/webauthn.js', (_req, res) => res.set('Cache-Control', 'public, max-age=86400').sendFile(path.join(ROOT, 'node_modules', '@simplewebauthn', 'browser', 'dist', 'bundle', 'index.umd.min.js')));
 app.get('/vendor/mpegts.js', (_req, res) => res.set('Cache-Control', 'public, max-age=86400').sendFile(path.join(ROOT, 'node_modules', 'mpegts.js', 'dist', 'mpegts.js')));
 app.get('/vendor/fonts/:file', (req, res) => {
   const rel = FONT_FILES[req.params.file];
@@ -660,9 +682,10 @@ const stationAllowed = (req) => {
   const k = String(req.headers['x-station-key'] || '');
   return isAdmin(req) || (!!k && crypto.timingSafeEqual(sha(k), sha(db.stationKey)));
 };
-app.post('/api/admin/station-key', requireAdmin, (_req, res) => { // neuer Schlüssel: alte Stations-Links gelten nicht mehr
+app.post('/api/admin/station-key', requireAdmin, stepUp(), (req, res) => { // neuer Schlüssel: alte Stations-Links gelten nicht mehr
   db.stationKey = crypto.randomBytes(18).toString('base64url');
   save();
+  audit.record({ action: 'security.config', result: 'success', severity: 'warning', target: 'Stations-Schlüssel erneuert', req });
   res.json({ ok: true });
 });
 
@@ -748,118 +771,67 @@ app.get('/p/:id', (req, res) => {
 /* ---------- Admin-API ---------- */
 app.use('/api/admin', express.json({ limit: '100kb' }));
 
-app.get('/api/admin/users', (_req, res) => res.json({ users: db.users.map(publicUser) }));
+/* ---------- Sicherheit: Anmeldung, 2FA, Sitzungen, Security Center (lib/security/*) ---------- */
+const { Audit } = require('./lib/security/audit');
+const mailer = require('./lib/security/mailer')();
+const audit = new Audit({ dir: SECURITY_DIR, keyring });
+sec = require('./lib/security/auth')({
+  app, express, getDb: () => db, save, audit, keyring, QRCode, rateLimit, clean, newId, broadcast, mailer, HTTPS_PORT, DATA,
+  startPasswordActive: () => !!startPassword,
+  onStartPasswordGone: () => { if (startPassword) { startPassword = null; fs.rmSync(pwFile, { force: true }); } },
+  onUserDeleted: async (u) => { if (u.avatar && u.avatar.startsWith('u-')) await fsp.rm(path.join(AVATARS, u.avatar), { force: true }); },
+  status: () => securityStatus(),
+});
+audit.onAlert = sec.onAlert;
+audit.scheduleSync(2000);
+if (dbWasPlain) audit.record({ action: 'security.encryption_enabled', result: 'success', severity: 'info', target: 'db.json' });
+audit.record({ action: 'server.start', result: 'info', details: { version: require('./package.json').version, node: process.version } });
 
-app.post('/api/admin/login', (req, res) => {
-  if (!sameOrigin(req)) return res.status(403).json({ error: 'Ungültige Herkunft' });
-  if (!rateLimit('login:' + req.socket.remoteAddress, 10, 10 * 60_000)) {
-    return res.status(429).json({ error: 'Zu viele Versuche. Bitte später erneut probieren.' });
-  }
-  const user = db.users.find((u) => u.id === req.body?.userId);
-  // zusätzlich pro Konto begrenzen (gegen Durchprobieren von vielen Geräten aus)
-  if (user && !rateLimit('loginuser:' + user.id, 20, 15 * 60_000)) return res.status(429).json({ error: 'Zu viele Fehlversuche für dieses Konto. Bitte 15 Minuten warten.' });
-  const ok = checkPassword(user, req.body?.password);
-  if (user && !user.pass) return res.status(401).json({ error: 'Für diesen Benutzer wurde noch kein Passwort vergeben. Der Global Admin kann eines festlegen.' });
-  if (!ok) return res.status(401).json({ error: 'Falsches Passwort' });
-  const token = crypto.randomBytes(32).toString('base64url');
-  sessions.set(token, { userId: user.id, exp: Date.now() + SESSION_MS });
-  res.set('Set-Cookie', `woc_admin=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}${req.secure ? '; Secure' : ''}`);
-  res.json({ ok: true, user: publicUser(user) });
-});
-app.post('/api/admin/logout', (req, res) => {
-  sessions.delete(cookies(req).woc_admin);
-  res.set('Set-Cookie', 'woc_admin=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
-  res.json({ ok: true });
-});
-app.get('/api/admin/me', (req, res) => {
-  const user = currentUser(req);
-  res.json({ admin: !!user && user.role !== 'redaktion', editor: !!user, user: user ? publicUser(user) : null });
-});
-
-const validPassword = (pw) => typeof pw === 'string' && pw.length >= 8 && pw.length <= 100 && !/^(.)\1+$/.test(pw);
-function dropSessions(userId, keepToken) {
-  for (const [t, sess] of sessions) if (sess.userId === userId && t !== keepToken) sessions.delete(t);
-}
-function setPassword(user, password) {
-  user.pass = hashPassword(password);
-  if (user === globalAdmin() && startPassword) { // Startpasswort gilt nicht mehr
-    startPassword = null;
-    fs.rmSync(pwFile, { force: true });
-  }
-  save();
+function securityStatus() {
+  const users = db.users;
+  const admins = users.filter((u) => u.role !== 'redaktion');
+  const cfg = audit.config();
+  return {
+    encryption: { db: true, algorithm: 'AES-256-GCM', keyStore: keyring.store, keyId: keyring.current.id, keyAgeDays: Math.floor((Date.now() - keyring.lastRotation) / 86400_000), keys: keyring.data.keys.length },
+    passwords: { algorithm: 'scrypt (N=2^17, r=8, p=1)', legacy: users.filter((u) => u.pass && !u.pass.alg).length },
+    twoFactor: { admins: admins.length, enrolled: admins.filter((u) => u.mfa && (u.mfa.totp || (u.mfa.passkeys || []).length)).length },
+    https: !!HTTPS_PORT,
+    audit: { local: audit.integrity, entries: audit.seq, remote: { ...audit.remote, url: cfg.url || null, paired: cfg.paired } },
+    email: mailer.status,
+    sessions: sec.sessionCount(),
+    startPassword: !!startPassword,
+  };
 }
 
-// Passwort vergessen: mit dem Master-Passwort wird das Passwort des Global Admins neu gesetzt.
-// Im Code steht nur der scrypt-Hash; mit MASTER_PASSWORD lässt sich ein eigenes Master-Passwort festlegen.
-const MASTER = process.env.MASTER_PASSWORD ? hashPassword(process.env.MASTER_PASSWORD)
-  : { salt: 'ec3f176f667047a9ad8750b4f066218d', hash: '36158361b6ce36dfc0bf125895c4978b45abc17090b4d9b99b70b1ebac59ac03' };
-const isLocal = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
-app.post('/api/admin/reset-password', (req, res) => {
-  if (!sameOrigin(req)) return res.status(403).json({ error: 'Ungültige Herkunft' });
-  // Nur direkt am Rechner, auf dem die App läuft (http://localhost:…) – nie über das Netzwerk
-  if (!isLocal(req)) return res.status(403).json({ error: 'Passwort zurücksetzen geht nur direkt an dem Rechner, auf dem die Wall of Content läuft (Adresse http://localhost:3000/admin).' });
-  if (!rateLimit('reset:' + req.socket.remoteAddress, 5, 15 * 60_000)) return res.status(429).json({ error: 'Zu viele Versuche. Bitte später erneut probieren.' });
-  const { master, next } = req.body || {};
-  if (!checkPassword({ pass: MASTER }, master)) return res.status(403).json({ error: 'Master-Passwort ist falsch' });
-  if (!validPassword(next)) return res.status(400).json({ error: 'Das neue Passwort muss 8 bis 100 Zeichen lang sein' });
-  const g = globalAdmin();
-  setPassword(g, next);
-  dropSessions(g.id);
-  res.json({ ok: true, user: publicUser(g) });
+// Sicherheitskonfiguration (nur Global Admin, mit Handy-Bestätigung)
+app.post('/api/security/rotate-key', requireGlobal, stepUp(2 * 60_000), async (req, res) => {
+  const id = keyring.rotate();
+  save();
+  await flush();
+  await reencryptTlsKey();
+  audit.record({ action: 'security.key_rotated', result: 'success', severity: 'warning', target: `Schlüssel ${id}`, req });
+  res.json({ ok: true, keyId: id });
 });
-
-// Eigenes Passwort ändern
-app.post('/api/admin/password', requireEditor, (req, res) => {
-  if (!rateLimit('pw:' + req.socket.remoteAddress, 10, 10 * 60_000)) return res.status(429).json({ error: 'Zu viele Versuche' });
-  const { current, next } = req.body || {};
-  if (!checkPassword(req.user, current)) return res.status(403).json({ error: 'Aktuelles Passwort ist falsch' });
-  if (!validPassword(next)) return res.status(400).json({ error: 'Das neue Passwort muss 8 bis 100 Zeichen lang sein' });
-  setPassword(req.user, next);
-  dropSessions(req.user.id, cookies(req).woc_admin); // andere Geräte abmelden
+app.post('/api/security/supabase', requireGlobal, stepUp(), async (req, res) => {
+  const url = String(req.body?.url || '').trim().replace(/\/+$/, '');
+  const key = String(req.body?.key || '').trim();
+  const code = String(req.body?.code || '').trim();
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) return res.status(400).json({ error: 'Bitte die Projekt-Adresse angeben (https://….supabase.co)' });
+  if (!/^(sb_publishable_[\w-]+|eyJ[\w-]+\.[\w-]+\.[\w-]+)$/.test(key)) return res.status(400).json({ error: 'Bitte den „publishable“ (öffentlichen) Schlüssel angeben – niemals den Service-Role-Key' });
+  if (/service_role|sb_secret_/.test(key) || (key.startsWith('eyJ') && /service_role/.test(Buffer.from(key.split('.')[1], 'base64').toString()))) {
+    return res.status(400).json({ error: 'Das ist ein geheimer Service-Schlüssel. Bitte den publishable Key verwenden.' });
+  }
+  try {
+    await audit.pair({ url, key, code, label: clean(req.body?.label, 60) || os.hostname() });
+  } catch (e) {
+    audit.record({ action: 'security.config', result: 'failure', severity: 'warning', target: 'Supabase-Kopplung', details: { error: e.message.slice(0, 120) }, req });
+    return res.status(400).json({ error: 'Kopplung fehlgeschlagen: ' + e.message });
+  }
+  audit.record({ action: 'security.config', result: 'success', severity: 'warning', target: 'Supabase-Kopplung', details: { url }, req });
   res.json({ ok: true });
 });
-
-// Benutzerverwaltung (nur Global Admin)
-app.post('/api/admin/users', requireGlobal, (req, res) => {
-  const name = clean(req.body?.name, 40);
-  if (name.length < 2) return res.status(400).json({ error: 'Bitte einen Namen angeben' });
-  if (db.users.length >= 50) return res.status(400).json({ error: 'Zu viele Benutzer' });
-  if (db.users.some((u) => u.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'Diesen Namen gibt es schon' });
-  const user = { id: newId(), name, role: req.body?.role === 'redaktion' ? 'redaktion' : 'admin', avatar: null, pass: null };
-  db.users.push(user);
-  save();
-  res.status(201).json({ user: publicUser(user) });
-});
-
-app.patch('/api/admin/users/:id', requireGlobal, (req, res) => {
-  const user = db.users.find((u) => u.id === req.params.id);
-  if (!user) return res.status(404).json({ error: 'Benutzer nicht gefunden' });
-  const { name, password, role } = req.body || {};
-  if (password !== undefined && !validPassword(password)) return res.status(400).json({ error: 'Das Passwort muss 6 bis 100 Zeichen lang sein' });
-  if (role !== undefined) {
-    if (!['admin', 'global', 'redaktion'].includes(role)) return res.status(400).json({ error: 'Unbekannte Rolle' });
-    if (user.role === 'global' && role !== 'global' && db.users.filter((u) => u.role === 'global').length < 2) {
-      return res.status(409).json({ error: 'Es muss mindestens einen Global Admin geben' });
-    }
-    user.role = role;
-  }
-  if (typeof name === 'string' && clean(name, 40).length >= 2) user.name = clean(name, 40);
-  if (password !== undefined) {
-    setPassword(user, password);
-    dropSessions(user.id, cookies(req).woc_admin);
-  }
-  save();
-  res.json({ user: publicUser(user) });
-});
-
-app.delete('/api/admin/users/:id', requireGlobal, async (req, res) => {
-  const user = db.users.find((u) => u.id === req.params.id);
-  if (!user) return res.status(404).json({ error: 'Benutzer nicht gefunden' });
-  if (user === req.user) return res.status(409).json({ error: 'Du kannst dich nicht selbst löschen' });
-  db.users = db.users.filter((u) => u !== user);
-  dropSessions(user.id);
-  save();
-  res.json({ ok: true });
+app.post('/api/security/test-mail', requireGlobal, async (req, res) => {
+  try { await mailer.test(); res.json({ ok: true }); } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
 // Profilbild: der Global Admin für alle, jeder für sich selbst
@@ -868,7 +840,7 @@ app.put('/api/admin/users/:id/avatar', requireEditor, express.raw({ type: ['imag
   if (!user) return res.status(404).json({ error: 'Benutzer nicht gefunden' });
   if (req.user.role !== 'global' && req.user !== user) return res.status(403).json({ error: 'Das darf nur der Global Admin' });
   const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[contentType(req)];
-  if (!ext || !Buffer.isBuffer(req.body) || req.body.length < 50) return res.status(415).json({ error: 'Bitte ein JPG-, PNG- oder WebP-Bild hochladen' });
+  if (!ext || !Buffer.isBuffer(req.body) || req.body.length < 50 || filetype.sniff(req.body) !== contentType(req)) return res.status(415).json({ error: 'Bitte ein JPG-, PNG- oder WebP-Bild hochladen' });
   const file = `u-${crypto.randomBytes(6).toString('hex')}${ext}`;
   await fsp.writeFile(path.join(AVATARS, file), req.body, { flag: 'wx' });
   if (user.avatar && user.avatar.startsWith('u-')) await fsp.rm(path.join(AVATARS, user.avatar), { force: true });
@@ -936,7 +908,7 @@ app.post('/api/admin/media', requireAdmin, async (req, res) => {
   if (!ext) return res.status(415).json({ error: 'Dateityp nicht unterstützt (JPG, PNG, WebP, GIF, MP4, WebM, MOV)' });
   const id = newId();
   const file = `media-${id}${ext}`;
-  await saveStream(req, path.join(UPLOADS, file), MAX_MEDIA);
+  await saveStream(req, path.join(UPLOADS, file), MAX_MEDIA, contentType(req));
   const item = {
     id, kind: contentType(req).startsWith('video/') ? 'video' : 'image', file, thumb: null,
     title: clean(String(req.query.name || '').replace(/\.[a-z0-9]+$/i, ''), 80), createdAt: Date.now(), onWall: true,
@@ -1027,7 +999,7 @@ app.post('/api/admin/assets/:kind', requireAdmin, assetKind, async (req, res) =>
   let file = base + ext;
   const taken = (f) => fs.existsSync(path.join(ASSET_DIRS[kind], f)) || fs.existsSync(path.join(BUILTIN_DIRS[kind], f));
   for (let n = 2; taken(file); n++) file = `${base}-${n}${ext}`;
-  await saveStream(req, path.join(ASSET_DIRS[kind], file), ext === '.mp4' || ext === '.webm' ? MAX_MEDIA : MAX_ASSET);
+  await saveStream(req, path.join(ASSET_DIRS[kind], file), ext === '.mp4' || ext === '.webm' ? MAX_MEDIA : MAX_ASSET, contentType(req));
   broadcast('settings');
   res.status(201).json({ file });
 });
@@ -1291,7 +1263,8 @@ app.delete('/api/admin/hunt/players/:id', requireAdmin, async (req, res) => {
 });
 
 // Neue Runde: alle Teilnehmer und ihre Fotos löschen
-app.post('/api/admin/hunt/reset', requireAdmin, async (_req, res) => {
+app.post('/api/admin/hunt/reset', requireAdmin, stepUp(), async (req, res) => {
+  audit.record({ action: 'data.hunt_reset', result: 'success', severity: 'warning', req });
   for (const p of [...db.hunt.players]) await removeHuntPlayer(p);
   db.hunt = { ...emptyHunt(), active: db.hunt.active, endsAt: db.hunt.endsAt };
   huntChanged();
@@ -1413,7 +1386,8 @@ app.delete('/api/admin/quiz/scores/:id', requireAdmin, (req, res) => {
   quizChanged();
   res.json({ ok: true });
 });
-app.post('/api/admin/quiz/reset', requireAdmin, (_req, res) => {
+app.post('/api/admin/quiz/reset', requireAdmin, stepUp(), (req, res) => {
+  audit.record({ action: 'data.quiz_reset', result: 'success', severity: 'warning', req });
   db.quiz.scores = [];
   quizChanged();
   res.json({ ok: true });
@@ -1584,7 +1558,7 @@ app.get('/js/qrcode.js', (_req, res) => {
 /* Paket teilen: alles als ZIP (lib/pack.js)                           */
 /* ------------------------------------------------------------------ */
 require('./lib/pack')({
-  app, requireGlobal, getDb: () => db, ROOT, UPLOADS, ASSETS, USER_ASSETS,
+  app, requireGlobal, stepUp, audit, getDb: () => db, ROOT, UPLOADS, ASSETS, USER_ASSETS,
   startPasswordActive: () => !!startPassword, globalAdminName: () => globalAdmin().name,
 });
 
@@ -1592,13 +1566,15 @@ require('./lib/pack')({
 const nowPlaying = require('./lib/nowplaying')({ app, getDb: () => db, broadcast, requireAdmin, DATA });
 
 // OBS-Livestream: RTMP-Eingang auf Port 1935, Wiedergabe auf der Wall (lib/obs.js)
-const obsLive = require('./lib/obs')({ app, getDb: () => db, save, broadcast, requireAdmin, requestHostname });
+const obsLive = require('./lib/obs')({ app, getDb: () => db, save, broadcast, requireAdmin, requestHostname, stepUp, audit });
 
 // Sicherung herunterladen/einspielen, Daten aus alten Versionen übernehmen (lib/backup.js)
 let migrationInfo = null;
 try { migrationInfo = JSON.parse(fs.readFileSync(path.join(DATA, 'migration.json'), 'utf8')); } catch { /* keine */ }
 require('./lib/backup')({
-  app, express, requireGlobal, DATA, ROOT, flush,
+  app, express, requireGlobal, stepUp, DATA, ROOT, flush, audit, keyring,
+  dbSnapshot: () => JSON.stringify(db),
+  onBackup: () => { db.security.lastBackupAt = Date.now(); save(); },
   dataInfo: () => ({ migrated: migrationInfo, justMigrated: DATA_INFO.migrated, hint: DATA_INFO.hint, restoredFrom: RESTORED }),
 });
 
@@ -1612,7 +1588,7 @@ require('./lib/moments')({
 require('./lib/chat')({ app, express, getDb: () => db, save, broadcast, requireEditor, newId, rateLimit, page, publicUser });
 
 require('./lib/portal')({
-  app, express, getDb: () => db, settings: () => db.settings, save, broadcast, requireAdmin, isAdmin, clean, newId, sha,
+  app, express, stepUp, audit, getDb: () => db, settings: () => db.settings, save, broadcast, requireAdmin, isAdmin, clean, newId, sha,
   cookies, rateLimit, sameOrigin, publicBase, QRCode, escapeHtml, UPLOADS, contentType, page, ROOT, logoUrl,
 });
 
@@ -1647,8 +1623,22 @@ setInterval(() => cleanup().catch((e) => console.error(e)), 10 * 60_000).unref()
 /* ------------------------------------------------------------------ */
 /* Start                                                               */
 /* ------------------------------------------------------------------ */
+// Privater HTTPS-Schlüssel liegt verschlüsselt im Datenordner (https-key.pem.enc)
+const TLS_KEY = path.join(DATA, 'https-key.pem.enc');
+function readTlsKey() {
+  const plain = path.join(DATA, 'https-key.pem');
+  if (fs.existsSync(plain)) { // alte Installation: einmalig verschlüsseln
+    const pem = fs.readFileSync(plain, 'utf8');
+    fs.writeFileSync(TLS_KEY, JSON.stringify(keyring.encrypt(pem, 'woc-tls')), { mode: 0o600 });
+    fs.rmSync(plain, { force: true });
+    return pem;
+  }
+  return keyring.decrypt(JSON.parse(fs.readFileSync(TLS_KEY, 'utf8')), 'woc-tls').toString('utf8');
+}
+async function reencryptTlsKey() {
+  try { const pem = readTlsKey(); fs.writeFileSync(TLS_KEY, JSON.stringify(keyring.encrypt(pem, 'woc-tls')), { mode: 0o600 }); } catch { /* noch keins */ }
+}
 async function certificate() {
-  const keyFile = path.join(DATA, 'https-key.pem');
   const certFile = path.join(DATA, 'https-cert.pem');
   const ip = lanIp();
   try {
@@ -1656,7 +1646,7 @@ async function certificate() {
     const x = new crypto.X509Certificate(cert);
     const valid = new Date(x.validTo).getTime() - Date.now() > 7 * 86400_000;
     if (valid && (ip === 'localhost' || (x.subjectAltName || '').includes(ip))) {
-      return { key: fs.readFileSync(keyFile, 'utf8'), cert };
+      return { key: readTlsKey(), cert };
     }
   } catch { /* neu erzeugen */ }
   const selfsigned = require('selfsigned');
@@ -1667,12 +1657,25 @@ async function certificate() {
     keySize: 2048, algorithm: 'sha256', notAfterDate,
     extensions: [{ name: 'subjectAltName', altNames }],
   });
-  fs.writeFileSync(keyFile, pems.private, { mode: 0o600 });
+  fs.writeFileSync(TLS_KEY, JSON.stringify(keyring.encrypt(pems.private, 'woc-tls')), { mode: 0o600 });
+  fs.rmSync(path.join(DATA, 'https-key.pem'), { force: true });
   fs.writeFileSync(certFile, pems.cert);
   return { key: pems.private, cert: pems.cert };
 }
 
 async function main() {
+  fs.writeFileSync(path.join(SECURITY_DIR, 'server.pid'), String(process.pid), { mode: 0o600 });
+  process.on('exit', () => { try { fs.rmSync(path.join(SECURITY_DIR, 'server.pid'), { force: true }); } catch { /* egal */ } });
+  // Sauber beenden: offene Änderungen speichern (das Speichern ist um 150 ms verzögert) und Protokoll schreiben
+  let stopping = false;
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, async () => {
+      if (stopping) return;
+      stopping = true;
+      try { await flush(); await audit.writing; } catch { /* trotzdem beenden */ }
+      process.exit(0);
+    });
+  }
   await cleanup();
   scheduleHuntEnd(); // falls der Server während eines Countdowns neu gestartet wurde
   await syncMediaFolder();
@@ -1713,13 +1716,15 @@ async function main() {
 
   Wall (Bildschirm):   http://localhost:${PORT}/        (im Netzwerk: http://${ip}:${PORT}/)
   Fotostation (Handy): ${stationUrl}
-  Admin-Panel:         http://localhost:${PORT}/admin   (im Netzwerk: http://${ip}:${PORT}/admin)
+  Admin-Panel:         http://localhost:${PORT}/admin   (im Netzwerk nur verschlüsselt: https://${ip}:${HTTPS_PORT}/admin)
   Color Hunt (Gäste):  ${db.settings.publicUrl || `http://${ip}:${PORT}`}/hunt
   Quiz (iPad):         http://${ip}:${PORT}/quiz
   Besucher-App:        ${db.settings.publicUrl || `http://${ip}:${PORT}`}/app   (Programm, Challenges, Shop, Feedback)
 
-  Anmeldung im Admin-Panel als ${globalAdmin().name} (Global Admin)
-  Passwort:            ${process.env.ADMIN_PASSWORD ? '(aus ADMIN_PASSWORD)' : startPassword ? `${startPassword}   (Startpasswort, steht auch in ${pwFile.startsWith(ROOT) ? path.relative(ROOT, pwFile) : pwFile})` : '(wurde im Admin-Panel geändert)'}
+  Anmeldung im Admin-Panel als ${globalAdmin().name} (Global Admin) – mit Passwort UND Handy (2FA)
+  ${startPassword ? `Startpasswort:       ${startPassword}   (steht auch in ${pwFile})
+  Erste Anmeldung bitte direkt an diesem Rechner: http://localhost:${PORT}/admin` : 'Passwort:            (persönlich festgelegt)'}
+  Sicherheit:          Daten verschlüsselt (Schlüssel: ${keyring.store}) · Protokoll: ${audit.config().paired ? 'lokal + Supabase' : 'lokal'}
   Daten:               ${DATA}
 ${DATA_INFO.migrated ? `\n  ✔ Alte Daten übernommen aus ${DATA_INFO.migrated}\n    (Uploads, Benutzer, Passwörter, Einstellungen – das Original bleibt unverändert).\n` : ''}${DATA_INFO.hint ? `\n  Hinweis: In ${DATA_INFO.hint} liegen andere Daten. Übernehmen: Admin-Panel → System → Sicherung.\n` : ''}${httpsOk ? '\n  Hinweis: Die Kamera im Handy-Browser funktioniert nur über HTTPS. Beim ersten Öffnen der\n  Fotostation die Zertifikatswarnung einmalig bestätigen ("Erweitert" -> "Trotzdem fortfahren").\n' : ''}`);
 }

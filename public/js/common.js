@@ -18,18 +18,30 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-async function api(url, options = {}) {
+// Letzte echte Eingabe (Maus, Tastatur, Touch): der Server beendet Admin-Sitzungen nach Inaktivität,
+// automatische Hintergrund-Abfragen zählen dabei nicht als Aktivität.
+let lastInput = Date.now();
+for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel']) addEventListener(ev, () => { lastInput = Date.now(); }, { passive: true, capture: true });
+const idleSeconds = () => Math.floor((Date.now() - lastInput) / 1000);
+
+async function api(url, options = {}, retried = false) {
   const opts = { ...options, headers: { ...(options.headers || {}) } };
   if (opts.json !== undefined) {
     opts.body = JSON.stringify(opts.json);
     opts.headers['Content-Type'] = 'application/json';
   }
+  if (typeof url === 'string' && url.startsWith('/')) opts.headers['X-Idle'] = String(idleSeconds());
   const res = await fetch(url, opts);
   let data = null;
   try { data = await res.json(); } catch { /* kein JSON */ }
   if (!res.ok) {
+    // Kritische Aktion: einmal mit dem Handy bestätigen lassen und dann wiederholen
+    if (res.status === 403 && data && data.stepUp && !retried && window.Auth) {
+      if (await window.Auth.stepUp(data.methods)) return api(url, options, true);
+    }
     const err = new Error((data && data.error) || `Fehler ${res.status}`);
     err.status = res.status;
+    err.stepUp = !!(data && data.stepUp);
     throw err;
   }
   return data;

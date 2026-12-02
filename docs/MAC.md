@@ -192,7 +192,7 @@ Im Terminal lassen sich beim Start Optionen mitgeben. Dafür im Terminal in den 
 
 | Befehl | Wirkung |
 |---|---|
-| `ADMIN_PASSWORD=neuesPasswort ./Start-Mac.command` | Setzt das Passwort des Global Admins (David R.) – hilft, wenn es vergessen wurde. |
+| `npm run notfall -- passwort` (App vorher beenden) | Setzt das Passwort des Global Admins neu – nur direkt am Mac, wird protokolliert. Siehe [SICHERHEIT.md](SICHERHEIT.md). |
 | `LAN_IP=192.168.178.34 ./Start-Mac.command` | Gibt die Adresse des Macs im WLAN fest vor. |
 | `PORT=3001 ./Start-Mac.command` | Anderen Port verwenden. |
 | `WOC_EIGENES_NODE=1 ./Start-Mac.command` | Lädt ein eigenes Node.js herunter, auch wenn schon eines installiert ist (bei Problemen mit einer alten Node-Installation). |

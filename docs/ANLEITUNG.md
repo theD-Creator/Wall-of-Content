@@ -121,7 +121,10 @@ siehe [Daten, Updates und Sicherung](#20-daten-updates-und-sicherung).
 
 ## 3. Anmelden im Admin-Panel und Benutzer
 
-Öffne `http://localhost:3000/admin`, tippe auf dein Profilbild und gib dein Passwort ein.
+Öffne `http://localhost:3000/admin` (am Server-Rechner) bzw. im Netzwerk `https://<IP>:3443/admin`, tippe auf dein
+Profilbild und gib dein Passwort ein. Danach bestätigst du die Anmeldung **mit deinem Handy** – per Passkey (Face ID,
+Fingerabdruck, PIN) oder mit dem 6-stelligen Code aus deiner Authenticator-App. Alles zur Sicherheit:
+[SICHERHEIT.md](SICHERHEIT.md).
 
 | Anmeldung (Design „Neu“) | Anmeldung (Design „Klassisch“) |
 |---|---|
@@ -146,24 +149,30 @@ Es gibt fünf Benutzer:
 | David K., Emily B., Jakob K., Lilian H. | Admin – dürfen alles außer die Benutzerverwaltung |
 
 **Erste Anmeldung:** Nur David R. hat am Anfang ein Passwort – das **Startpasswort** aus dem Terminal bzw. aus
-`admin-password.txt` im Datenordner. Die anderen Benutzer sind ausgegraut, bis David R. ihnen ein Passwort gibt:
+`admin-password.txt` im Datenordner. Die erste Anmeldung geht **nur direkt am Server-Rechner** (`http://localhost:3000/admin`):
+dort richtest du dein Handy als zweiten Faktor ein, notierst die 10 Backup-Codes und wählst ein eigenes Passwort.
 
-1. Als David R. anmelden und den Tab **Benutzer** öffnen.
-2. Beim jeweiligen Benutzer ein Passwort (mind. 6 Zeichen) eintragen und auf **Festlegen** klicken.
-3. Das Passwort der Person mitteilen. Sie kann es später unter **Einstellungen → Mein Passwort ändern** selbst ändern.
+Die anderen Benutzer:
+
+1. Als David R. den Tab **Benutzer** öffnen und beim Benutzer ein **Übergangspasswort** (mind. 10 Zeichen) festlegen.
+2. Im Tab **Sicherheit → Security Center** bei der Person **„Einrichtungscode erzeugen“** (gilt 24 Stunden, einmal).
+3. Passwort und Code **persönlich** übergeben. Die Person meldet sich an, richtet ihr Handy ein und wählt ein eigenes
+   Passwort.
+4. **Redaktion** braucht keinen Einrichtungscode: Meldet sie sich auf einem neuen Handy an, siehst du im Security Center
+   einen 6-stelligen **Freigabe-Code** und gibst ihn ihr.
+
+Kritische Aktionen (Benutzer anlegen/löschen, Rollen, Passwörter vergeben, Sicherungen …) bestätigst du jeweils kurz mit
+dem Handy.
 
 ![Benutzerverwaltung](screenshots/admin-benutzer.jpg)
 
 Im Tab **Benutzer** kann David R. außerdem Profilbilder ändern, neue Benutzer hinzufügen, die Rolle ändern und Benutzer
 löschen. Neben **Admin** gibt es die Rolle **Redaktion**: Sie darf nur Moments mit der Live-Kamera posten (siehe
 [Live-Modus](#19-live-modus-moments-der-redaktion)) und kommt nicht ins Admin-Panel.
-Sobald David R. sein eigenes Passwort ändert, wird `admin-password.txt` gelöscht – das Startpasswort gilt dann nicht mehr.
+Sobald David R. sein eigenes Passwort festgelegt hat, wird `admin-password.txt` gelöscht – das Startpasswort gilt dann nicht mehr.
 
-**Passwort vergessen?** Den Server einmal so starten – dann gilt dieses Passwort für den Global Admin:
-
-```bash
-ADMIN_PASSWORD=neuesPasswort npm start
-```
+**Passwort vergessen oder Handy verloren?** Mit einem Backup-Code anmelden – oder siehe
+[SICHERHEIT.md, Abschnitt 11](SICHERHEIT.md#11-wiederherstellung-handy-weg-passwort-vergessen). Ein Master-Passwort gibt es nicht.
 
 ---
 
@@ -602,7 +611,7 @@ die Wall oder Stationen neu laden und einen geöffneten Inhalt auf der Wall schl
 | Hintergrundvideo läuft nicht | MP4 (H.264) oder WebM verwenden; sehr große Dateien vorher verkleinern. |
 | Video auf der Wall startet nicht / Hinweis „lässt sich hier nicht abspielen“ | Meist HEVC/H.265 (iPhone-Standard) oder ein exotisches MOV. Als MP4 (H.264) exportieren, z. B. iPhone: Einstellungen → Kamera → Formate → „Maximale Kompatibilität“. |
 | Video startet stumm mit „Tippen für Ton“ | Browser erlauben Ton erst nach einer Berührung. Einmal auf die Wall tippen – danach läuft Ton (gilt bei „Jetzt zeigen“ aus dem Admin-Panel). |
-| Paket: Empfänger kann sich nicht anmelden | Es gelten dieselben Passwörter wie beim Original. Galt dort noch das Startpasswort, steht es nicht im Paket – vorher ändern. Notfalls beim Empfänger `ADMIN_PASSWORD=neuesPasswort npm start`. |
+| Paket: Empfänger kann sich nicht anmelden | Pakete enthalten aus Sicherheitsgründen keine Passwörter und keine 2FA. Beim Empfänger erscheint ein neues Startpasswort im Terminal; Anmeldung direkt an dessen Rechner unter `http://localhost:3000/admin`. |
 | Paket: macOS blockiert Start-Mac.command | Wie beim ersten Start: Terminal öffnen, `bash ` tippen, Datei hineinziehen, Enter ([MAC.md](MAC.md)). |
 | Paket: QR-Codes zeigen beim Empfänger auf die falsche Adresse | Die öffentliche Adresse wird im Paket geleert und automatisch neu ermittelt; sonst unter Einstellungen neu setzen. |
 | Kein ⛶-Knopf zu sehen | Der Browser kann kein Vollbild (z. B. iPhone-Safari). Seite über „Teilen → Zum Home-Bildschirm“ hinzufügen – dann startet sie ohne Browserleiste. |
@@ -610,7 +619,7 @@ die Wall oder Stationen neu laden und einen geöffneten Inhalt auf der Wall schl
 | Scanner in der Besucher-App zeigt kein Livebild | Normal über `http://` – „Foto vom QR-Code machen“ oder die Kamera-App des Handys nutzen. |
 | Coupon lässt sich nicht einlösen | Nur angemeldete Team-Mitglieder können einlösen; „Bereits eingelöst“ heißt: der Coupon wurde schon verwendet. |
 | Benutzer kann sich nicht anmelden | David R. muss im Tab **Benutzer** zuerst ein Passwort festlegen. |
-| Passwort vergessen | Server mit `ADMIN_PASSWORD=neuesPasswort npm start` starten (gilt für den Global Admin). |
+| Passwort vergessen / Handy verloren | Backup-Code verwenden; sonst [SICHERHEIT.md, Abschnitt 11](SICHERHEIT.md#11-wiederherstellung-handy-weg-passwort-vergessen) (`npm run notfall`, nur am Server-Rechner). |
 | Alles zurücksetzen | Server stoppen, Ordner „Wall of Content Daten“ sichern (oder unter System → Sicherung herunterladen) und dann löschen, neu starten. |
 
 ---

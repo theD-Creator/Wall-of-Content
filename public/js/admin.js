@@ -34,7 +34,7 @@
     if (events) { events.close(); events = null; }
     const { users } = await api('/api/admin/users');
     try { loginUser = loginUser || localStorage.getItem('adminUser'); } catch { /* egal */ }
-    if (!users.some((u) => u.id === loginUser)) loginUser = (users.find((u) => u.role === 'global') || users[0]).id;
+    if (!users.some((u) => u.id === loginUser)) loginUser = users[0].id;
     const pick = (id) => {
       loginUser = id;
       for (const b of $$('#userPick button')) b.classList.toggle('selected', b.dataset.id === id);
@@ -42,16 +42,15 @@
       $('#password').focus();
     };
     $('#userPick').replaceChildren(...users.map((u) => el('button', {
-      type: 'button', role: 'option', dataset: { id: u.id }, class: u.hasPassword ? '' : 'no-pass',
-      title: u.hasPassword ? '' : 'Noch kein Passwort vergeben', onclick: () => pick(u.id),
-    }, avatar(u), el('span', { text: u.name }), u.role === 'global' && el('small', { text: 'Global Admin' }))));
+      type: 'button', role: 'option', dataset: { id: u.id }, onclick: () => pick(u.id),
+    }, avatar(u), el('span', { text: u.name }))));
     pick(loginUser);
   }
   $('#login').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#loginError').textContent = '';
     try {
-      await api('/api/admin/login', { method: 'POST', json: { userId: loginUser, password: $('#password').value } });
+      await Auth.login(loginUser, $('#password').value);
       try { localStorage.setItem('adminUser', loginUser); } catch { /* egal */ }
       $('#password').value = '';
       start();
@@ -59,22 +58,8 @@
       $('#loginError').textContent = err.message;
     }
   });
-  $('#forgotPw').addEventListener('click', async () => {
-    const master = prompt('Master-Passwort eingeben – damit wird das Passwort des Global Admins zurückgesetzt:');
-    if (!master) return;
-    const next = prompt('Neues Passwort für den Global Admin (mindestens 8 Zeichen):');
-    if (!next) return;
-    try {
-      const r = await api('/api/admin/reset-password', { method: 'POST', json: { master, next } });
-      loginUser = r.user.id;
-      await showLogin();
-      $('#loginError').textContent = `Passwort von ${r.user.name} wurde zurückgesetzt. Jetzt mit dem neuen Passwort anmelden.`;
-    } catch (err) {
-      $('#loginError').textContent = err.message;
-    }
-  });
   $('#logout').addEventListener('click', async () => {
-    await api('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     showLogin();
   });
 
@@ -398,7 +383,7 @@
     $('#userForm').hidden = !isGlobal;
     $('#users').replaceChildren(...data.users.map((u) => {
       const mine = u.id === data.me.id;
-      const pw = el('input', { type: 'password', placeholder: 'Neues Passwort (mind. 8 Zeichen)', autocomplete: 'new-password', minLength: 8 });
+      const pw = el('input', { type: 'password', placeholder: 'Übergangspasswort (mind. 10 Zeichen)', autocomplete: 'new-password', minLength: 10 });
       const file = el('input', {
         type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true,
         onchange: async () => {
@@ -423,14 +408,14 @@
               await call(`/api/admin/users/${u.id}`, { method: 'PATCH', json: { password: pw.value } });
               pw.value = '';
               pw.blur();
-              toast(`Passwort für ${u.name} gespeichert`);
+              toast(`Übergangspasswort für ${u.name} gespeichert – muss bei der nächsten Anmeldung geändert werden`);
               load();
             } catch { /* Meldung kommt aus call() */ }
           },
         }, pw, el('button', { class: 'btn small primary', text: 'Festlegen' })),
         (isGlobal || mine) && el('div', { class: 'row' },
           el('label', { class: 'btn small' }, 'Profilbild ändern', file),
-          mine && el('span', { class: 'muted small', text: 'Dein Passwort änderst du unter „Einstellungen“.' }),
+          mine && el('span', { class: 'muted small', text: 'Dein Passwort und deine 2FA verwaltest du im Tab „Sicherheit“.' }),
           isGlobal && !mine && el('select', {
             class: 'role-select', 'aria-label': 'Rolle',
             onchange: (e) => call(`/api/admin/users/${u.id}`, { method: 'PATCH', json: { role: e.target.value } }).then(load, load),
@@ -447,17 +432,6 @@
       await call('/api/admin/users', { method: 'POST', json: { name: e.target.elements.name.value, role: e.target.elements.role.value } });
       e.target.reset();
       load();
-    } catch { /* Meldung kommt aus call() */ }
-  });
-
-  /* ---------------- Passwort ---------------- */
-  $('#passwordForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if ($('#pwNext').value !== $('#pwRepeat').value) return toast('Die neuen Passwörter stimmen nicht überein', true);
-    try {
-      await call('/api/admin/password', { method: 'POST', json: { current: $('#pwCurrent').value, next: $('#pwNext').value } });
-      e.target.reset();
-      toast('Passwort geändert');
     } catch { /* Meldung kommt aus call() */ }
   });
 
@@ -642,6 +616,7 @@
       items: load, settings: load, reconnect: load, hunt: load, quiz: load,
       program: load, challenges: load, shop: load, feedback: load,
       devices: (d) => { if (data) { data.devices = d.devices; renderOverview(); } },
+      security: () => { if (window.adminSecurityRefresh) window.adminSecurityRefresh(); },
     });
   }
   start();

@@ -35,11 +35,15 @@ npm install
 npm start
 ```
 
-Beim Start zeigt das Terminal alle Adressen und das **Startpasswort** für **David R.** (Global Admin) an. Es steht auch in
-`admin-password.txt` im Datenordner (`~/Wall of Content Daten`). David R. vergibt im Admin-Panel unter **Benutzer** die Passwörter für David K., Emily B.,
-Jakob K. und Lilian H. Passwort vergessen? `ADMIN_PASSWORD=neuesPasswort npm start` setzt das Passwort des Global Admins.
+Beim ersten Start zeigt das Terminal alle Adressen und das **Startpasswort** für **David R.** (Global Admin) an. Die erste
+Anmeldung erfolgt direkt am Server-Rechner unter `http://localhost:3000/admin`; dabei wird die **Zwei-Faktor-Anmeldung**
+mit dem Handy eingerichtet (Passkey oder Authenticator-App) und ein eigenes Passwort gesetzt. Andere Admins bekommen
+vom Global Admin ein Übergangspasswort und einen Einrichtungscode.
 
-Voraussetzung: Node.js 18 oder neuer. Laptop, Stations-Handys und die Handys der Gäste müssen im selben WLAN sein.
+**Sicherheit:** Pflicht-2FA, verschlüsselte Daten (AES-256-GCM, Schlüssel im macOS-Schlüsselbund), fälschungssicheres
+Protokoll in Supabase, Security Center – Details, Testergebnisse und Wiederherstellung in [docs/SICHERHEIT.md](docs/SICHERHEIT.md).
+
+Voraussetzung: Node.js 20 oder neuer. Laptop, Stations-Handys und die Handys der Gäste müssen im selben WLAN sein.
 
 ## Ablauf Fotostation
 
@@ -117,7 +121,9 @@ Schreibtisch, Dokumente) automatisch übernommen. Sicherung herunterladen/einspi
 |---|---|---|
 | `PORT` | `3000` | HTTP-Port (Wall, Admin, Download-Seiten) |
 | `HTTPS_PORT` | `3443` | HTTPS-Port mit selbstsigniertem Zertifikat (für die Kamera); `0` = aus |
-| `ADMIN_PASSWORD` | zufällig | Passwort für das Admin-Panel |
+| `WOC_KEY_DIR` | macOS-Schlüsselbund bzw. `~/.wall-of-content-schluessel` | Ablage der Verschlüsselungsschlüssel (getrennt von den Daten) |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | – | Alternativ zur Kopplung im Security Center (nie den Service-Role-Key!) |
+| `ALERT_SMTP_URL`, `ALERT_EMAIL_TO`, `ALERT_EMAIL_FROM` | – | Sicherheitswarnungen per E-Mail |
 | `DATA_DIR` | `./data` | Speicherort für Fotos, Uploads, Einstellungen |
 | `ASSETS_DIR` | `./assets` | Ordner mit `frames/`, `backgrounds/`, `media/` |
 | `MAX_UPLOAD_MB` | (keine) | Optionale Höchstgröße für Uploads; ohne Angabe zählt nur der freie Speicherplatz |

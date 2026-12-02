@@ -36,10 +36,10 @@ echo "  ================================="
 
 # --- 1. Node.js finden oder herunterladen -----------------------------------
 node_ok() {
-  # $1 = Pfad zu node; true, wenn Version >= 18
+  # $1 = Pfad zu node; true, wenn Version >= 20
   [ -x "$1" ] || return 1
   major="$("$1" -p 'process.versions.node.split(".")[0]' 2>/dev/null)" || return 1
-  [ -n "$major" ] && [ "$major" -ge 18 ] 2>/dev/null
+  [ -n "$major" ] && [ "$major" -ge 20 ] 2>/dev/null
 }
 
 NODE_BIN=""

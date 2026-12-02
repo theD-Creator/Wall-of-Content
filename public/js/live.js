@@ -26,8 +26,6 @@
     $('#liveApp').hidden = true;
     $('#liveLogin').hidden = false;
     const { users } = await api('/api/admin/users');
-    // Redaktion zuerst, dann die anderen
-    users.sort((a, b) => (a.role === 'redaktion' ? -1 : 0) - (b.role === 'redaktion' ? -1 : 0));
     try { loginUser = localStorage.getItem('liveUser'); } catch { /* egal */ }
     if (!users.some((u) => u.id === loginUser)) loginUser = users[0] && users[0].id;
     const pick = (id) => {
@@ -36,22 +34,22 @@
       $('#livePw').focus();
     };
     $('#liveUsers').replaceChildren(...users.map((u) => el('button', {
-      type: 'button', dataset: { id: u.id }, class: u.hasPassword ? '' : 'no-pass', onclick: () => pick(u.id),
-    }, avatar(u), el('span', { text: u.name }), el('small', { text: u.role === 'redaktion' ? 'Redaktion' : u.role === 'global' ? 'Global Admin' : 'Admin' }))));
+      type: 'button', dataset: { id: u.id }, onclick: () => pick(u.id),
+    }, avatar(u), el('span', { text: u.name }))));
     if (loginUser) pick(loginUser);
   }
   $('#liveLoginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('#liveLoginError').textContent = '';
     try {
-      await api('/api/admin/login', { method: 'POST', json: { userId: loginUser, password: $('#livePw').value } });
+      await Auth.login(loginUser, $('#livePw').value);
       try { localStorage.setItem('liveUser', loginUser); } catch { /* egal */ }
       $('#livePw').value = '';
       start();
     } catch (err) { $('#liveLoginError').textContent = err.message; }
   });
   $('#liveLogout').addEventListener('click', async () => {
-    await api('/api/admin/logout', { method: 'POST' }).catch(() => {});
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     showLogin();
   });
 

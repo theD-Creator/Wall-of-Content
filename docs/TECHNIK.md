@@ -101,7 +101,7 @@ Für die Entwicklung startet `npm run dev` den Server mit automatischem Neustart
 |---|---|---|
 | `PORT` | `3000` | HTTP-Port (Wall, Admin-Panel, Quiz, Color Hunt, Download-Seiten) |
 | `HTTPS_PORT` | `3443` | HTTPS-Port mit selbst signiertem Zertifikat – nötig, damit Handy-Browser die Kamera freigeben. `0` schaltet HTTPS ab. |
-| `ADMIN_PASSWORD` | – | Setzt beim Start das Passwort des Global Admins (Notfall-Zurücksetzung) |
+| `WOC_KEY_DIR` | Schlüsselbund | Ablage der Verschlüsselungsschlüssel (siehe [SICHERHEIT.md](SICHERHEIT.md)) |
 | `LAN_IP` | automatisch | Adresse des Rechners im WLAN, falls die automatische Erkennung falsch liegt |
 | `DATA_DIR` | `./data` | Speicherort der Laufzeitdaten |
 | `ASSETS_DIR` | `./assets` | Ordner mit `frames/`, `backgrounds/`, `media/`, `avatars/` |
@@ -186,7 +186,9 @@ Ein 8-stelliger Besucher-Code erlaubt das Mitnehmen auf ein anderes Gerät.
 
 | Bereich | Routen |
 |---|---|
-| Anmeldung | `GET /api/admin/users` (für die Auswahl, ohne Geheimnisse), `POST /api/admin/login` `{ userId, password }`, `POST /api/admin/logout`, `GET /api/admin/me`, `POST /api/admin/password` |
+| Anmeldung (lib/security/auth.js) | `GET /api/admin/users` (nur Name/Bild), `POST /api/auth/login` `{ userId, password }` → `next: mfa/enroll/invite/device/password`, `POST /api/auth/totp` · `/backup` · `/passkey/options` + `/passkey/verify` · `/invite` · `/device` · `/password`, Einrichtung `/api/auth/totp/setup|confirm`, `/api/auth/passkey/register-options|register`, `/api/auth/enroll/finish`, `POST /api/auth/logout`, `GET /api/auth/me` |
+| Eigenes Konto | `GET /api/account/security`, `POST /api/account/password` (Step-up), `POST /api/account/backup-codes`, `DELETE /api/account/totp`, `DELETE /api/account/passkeys/:id`, `POST /api/account/logout-all`, `DELETE /api/account/sessions/:id` |
+| Security Center (Global Admin) | `GET /api/security/overview`, `GET /api/security/audit?source=local|remote`, `POST /api/security/verify`, Sitzungen/Geräte/Freigaben/Einrichtungscodes/2FA-Reset, `POST /api/security/rotate-key`, `POST /api/security/supabase`, `POST /api/security/test-mail` – siehe [SICHERHEIT.md](SICHERHEIT.md) |
 | Benutzer (nur Global Admin) | `POST /api/admin/users`, `PATCH /api/admin/users/:id` (Name, Rolle, Passwort), `DELETE /api/admin/users/:id`, `PUT /api/admin/users/:id/avatar` (auch für sich selbst) |
 | Übersicht & Steuerung | `GET /api/admin/overview`, `GET /api/admin/qr.svg?text=…`, `PUT /api/admin/settings`, `POST /api/admin/command` (`reload`, `show`, `stage` = „Jetzt auf die Bühne“, `close`, `dvd`, `wake`) |
 | Bühne | `PATCH /api/admin/items/:id` (`stagePin`, `stageHide`), `PUT /api/admin/stage/order` `{ ids }`; Einstellungen `stageMode` (`alle` \| `playlist`), `browseButton` |
@@ -194,7 +196,7 @@ Ein 8-stelliger Besucher-Code erlaubt das Mitnehmen auf ein anderes Gerät.
 | Live-Kamera (Redaktion) | `GET /api/live/me`, `GET /api/live/moments`, `POST /api/live/moments?caption=&tags=&w=&h=` (Body = Datei), `PUT /api/live/moments/:id/thumb`, `DELETE /api/live/moments/:id` |
 | Läuft gerade | `GET /api/nowplaying`, `GET /api/nowplaying/cover`, `GET /api/admin/nowplaying` (mit gefundenen Quellen); Einstellungen `nowPlaying`, `nowPlayingSource` (`auto` \| `mac` \| `datei`), `nowPlayingFile` |
 | Livestream | `GET /api/obs/live.flv` (öffentlich, nur solange live), `GET /api/admin/obs`, `POST /api/admin/obs/key`; Einstellungen `obsShow`, `obsDisplay` (`vollbild` \| `buehne` \| `pip`), `obsSound` |
-| Sicherung (nur Global Admin) | `GET /api/admin/backup/info`, `GET /api/admin/backup.zip`, `POST /api/admin/backup/restore` (Body = ZIP), `POST /api/admin/backup/import` `{ path }`, `GET /api/admin/backup/old` |
+| Sicherung (nur Global Admin) | `GET /api/admin/backup/info`, `POST /api/admin/backup/prepare` `{ password }` → Einmal-Link `GET /api/admin/backup/download/:t` (.wocbackup, AES-256-GCM), `POST /api/admin/backup/restore` (Body = Datei, Header `X-Backup-Password`), `POST /api/admin/backup/import` `{ path }`, `GET /api/admin/backup/old` |
 | Inhalte | `POST /api/admin/media`, `PUT /api/admin/items/:id/thumb`, `PATCH /api/admin/items/:id`, `DELETE /api/admin/items/:id` |
 | Rahmen & Hintergründe | `POST /api/admin/assets/:kind`, `PATCH /api/admin/assets/:kind/:file`, `DELETE /api/admin/assets/:kind/:file` |
 | Color Hunt | `PUT /api/admin/hunt` (`active`, `countdownMinutes`, `extendMinutes`, `countdown: null`, `winnerId`, `showWinner`), `DELETE /api/admin/hunt/players/:id`, `POST /api/admin/hunt/reset` |

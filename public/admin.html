@@ -21,7 +21,8 @@
     <input id="password" type="password" placeholder="Passwort" autocomplete="current-password" required>
     <button class="btn primary">Anmelden</button>
     <p id="loginError" class="error"></p>
-    <button type="button" id="forgotPw" class="btn ghost small">Passwort vergessen?</button>
+    <p class="muted small login-hint">🔐 Anmeldung mit Passwort und deinem Handy (Passkey oder Authenticator-App).<br>
+      Passwort vergessen oder Handy verloren? Wende dich an den Global Admin bzw. siehe docs/SICHERHEIT.md.</p>
   </form>
 
   <div id="app" hidden>
@@ -49,6 +50,7 @@
         <button data-tab="frames" data-icon="🪟">Rahmen</button>
         <button data-tab="backgrounds" data-icon="🌌">Hintergründe</button>
         <span class="nav-group">System</span>
+        <button data-tab="security" data-icon="🛡️">Sicherheit <span id="secBadge" class="badge live-badge" hidden></span></button>
         <button data-tab="backup" data-icon="💾"><span class="emo">💾 </span>Sicherung</button>
         <button data-tab="pack" data-icon="📦"><span class="emo">📦 </span>Paket teilen</button>
         <button data-tab="users" data-icon="👥">Benutzer</button>
@@ -381,6 +383,72 @@
         </div>
       </section>
 
+      <section data-panel="security" class="panel">
+        <p class="muted sec-head">Alle Prüfungen passieren auf dem Server. Kritische Aktionen musst du mit deinem Handy bestätigen.</p>
+        <div class="grid2">
+          <div class="card" id="secAccount">
+            <h2>👤 Mein Konto</h2>
+            <div id="secMine"></div>
+          </div>
+          <div class="card">
+            <h2>🔑 Mein Passwort</h2>
+            <form id="secPwForm" class="auth-form">
+              <input name="current" type="password" placeholder="Aktuelles Passwort" autocomplete="current-password" required>
+              <input name="next" type="password" placeholder="Neues Passwort (mind. 10 Zeichen)" autocomplete="new-password" minlength="10" required>
+              <input name="repeat" type="password" placeholder="Neues Passwort wiederholen" autocomplete="new-password" minlength="10" required>
+              <button class="btn primary">Passwort ändern</button>
+              <p class="muted small">Andere angemeldete Geräte werden dabei abgemeldet. Tipp: ein Satz, den nur du kennst.</p>
+            </form>
+          </div>
+        </div>
+        <div id="secCenter" hidden>
+          <h1 class="sec-title">Security Center <small class="muted">nur Global Admin</small></h1>
+          <div id="secStatus" class="sec-tiles"></div>
+          <div id="secAlerts" class="card"></div>
+          <div id="secApprovals"></div>
+          <div class="grid2">
+            <div class="card"><h2>👥 Benutzer & Zwei-Faktor</h2><div id="secUsers"></div></div>
+            <div class="card"><h2>💻 Aktive Sitzungen</h2><div id="secSessions"></div>
+              <button id="secRevokeAll" class="btn small danger" type="button">Alle anderen Sitzungen beenden</button></div>
+          </div>
+          <div class="grid2">
+            <div class="card"><h2>📱 Vertrauenswürdige Geräte</h2><div id="secDevices"></div></div>
+            <div class="card"><h2>✅ Letzte Anmeldungen</h2><div id="secLogins"></div></div>
+          </div>
+          <div class="grid2">
+            <div class="card"><h2>⛔ Fehlgeschlagene Versuche</h2><div id="secFailures"></div></div>
+            <div class="card"><h2>🆕 Neue & unbekannte Geräte</h2><div id="secNewDevices"></div></div>
+          </div>
+          <div class="card">
+            <div class="row wrap"><h2 style="flex:1">📜 Sicherheitsprotokoll</h2>
+              <select id="secAuditSource"><option value="local">Lokal (verschlüsselt)</option><option value="remote">Supabase (zentral)</option></select>
+              <button id="secVerify" class="btn small" type="button">Integrität prüfen</button></div>
+            <div id="secAudit" class="sec-audit"></div>
+          </div>
+          <div class="grid2">
+            <div class="card">
+              <h2>☁️ Supabase-Protokoll koppeln</h2>
+              <p class="muted small">Projekt-Adresse und <b>publishable</b> Key (nie den Service-Role-Key!) plus einmaligen Kopplungscode. Der
+                Code wird im Supabase-SQL-Editor mit <code>select woc_private.new_pair_code('Mein Mac');</code> erzeugt.</p>
+              <form id="secSupabase" class="auth-form">
+                <input name="url" placeholder="https://xxxx.supabase.co" required>
+                <input name="key" placeholder="sb_publishable_…" required autocomplete="off">
+                <input name="code" placeholder="Kopplungscode" required autocomplete="off">
+                <button class="btn primary">Koppeln</button>
+              </form>
+            </div>
+            <div class="card">
+              <h2>🔐 Verschlüsselung & Alarme</h2>
+              <div id="secCrypto"></div>
+              <div class="row wrap">
+                <button id="secRotate" class="btn small" type="button">Schlüssel jetzt rotieren</button>
+                <button id="secTestMail" class="btn small" type="button">Test-Warnung per E-Mail</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section data-panel="backup" class="panel">
         <div id="backupNotice"></div>
         <div class="grid2">
@@ -389,14 +457,16 @@
             <p>Uploads, Fotos, Benutzer mit Passwörtern, Einstellungen und eigene Rahmen/Hintergründe liegen <b>außerhalb</b> des
               Programmordners. Eine neu heruntergeladene Version findet sie deshalb automatisch wieder – du musst nichts kopieren.</p>
             <div id="backupInfo" class="pack-info"></div>
-            <a id="backupBtn" class="btn primary big" href="/api/admin/backup.zip">💾 Sicherung herunterladen</a>
-            <p class="show-hint">Eine ZIP-Datei mit allen Daten – z. B. für einen anderen Laptop oder als Notfall-Kopie.</p>
+            <button id="backupBtn" class="btn primary big" type="button">💾 Verschlüsselte Sicherung herunterladen</button>
+            <p class="show-hint">Eine <b>.wocbackup</b>-Datei mit allen Daten, verschlüsselt mit einem Passwort, das du gleich festlegst
+              (AES-256). Ohne dieses Passwort kann niemand – auch du nicht – die Sicherung öffnen. Das Sicherheitsprotokoll und
+              die Schlüssel sind nie enthalten.</p>
           </div>
           <div class="card">
             <h2>📥 Sicherung einspielen</h2>
-            <p>ZIP-Datei aus „Sicherung herunterladen“ oder „Paket teilen“ wählen. Der aktuelle Stand wird vorher automatisch
-              beiseitegelegt (im Datenordner unter <code>.vorher-…</code>).</p>
-            <label class="btn big">ZIP-Datei wählen<input id="restoreInput" type="file" accept=".zip,application/zip" hidden></label>
+            <p>.wocbackup-Datei (oder eine alte ZIP-Sicherung / „Paket teilen“) wählen. Du wirst nach dem Passwort der Sicherung
+              und nach der Bestätigung mit deinem Handy gefragt. Der aktuelle Stand wird vorher beiseitegelegt.</p>
+            <label class="btn big">Sicherung wählen<input id="restoreInput" type="file" accept=".wocbackup,.zip,application/zip,application/octet-stream" hidden></label>
             <div id="restoreProgress" class="upload-progress" hidden><i></i></div>
             <h2>📂 Aus altem Ordner übernehmen</h2>
             <p>Hast du eine ältere Version heruntergeladen, in der noch deine Daten sind? Dann hier den Ordner angeben
@@ -653,14 +723,7 @@
           </fieldset>
           <div class="row"><button class="btn primary">Speichern</button><span id="settingsSaved" class="muted"></span></div>
         </form>
-        <form id="passwordForm" class="card" style="max-width:28rem">
-          <h2>Mein Passwort ändern</h2>
-          <input id="pwCurrent" type="password" placeholder="Aktuelles Passwort" autocomplete="current-password" required>
-          <input id="pwNext" type="password" placeholder="Neues Passwort (mind. 8 Zeichen)" autocomplete="new-password" minlength="8" required>
-          <input id="pwRepeat" type="password" placeholder="Neues Passwort wiederholen" autocomplete="new-password" minlength="8" required>
-          <button class="btn primary">Passwort ändern</button>
-          <p class="muted small">Andere angemeldete Geräte werden dabei abgemeldet.</p>
-        </form>
+        <p class="muted small">Passwort, Zwei-Faktor-Anmeldung und Geräte verwaltest du im Tab „Sicherheit“.</p>
       </section>
     </main>
   </div>
@@ -680,6 +743,8 @@
   </dialog>
   <div id="toast" class="toast" hidden></div>
   <script src="/js/common.js"></script>
+  <script src="/vendor/webauthn.js"></script>
+  <script src="/js/auth.js"></script>
   <script src="/js/qrscan.js"></script>
   <script src="/js/qrcode.js"></script>
   <script src="/js/admin.js"></script>
@@ -694,5 +759,6 @@
   <script src="/js/admin-obs.js"></script>
   <script src="/js/chat.js"></script>
   <script src="/js/admin-chat.js"></script>
+  <script src="/js/admin-security.js"></script>
 </body>
 </html>
