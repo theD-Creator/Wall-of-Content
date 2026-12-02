@@ -9,6 +9,8 @@
  *  /quiz     Quiz (iPad); zeigt die Wall, solange kein Quiz läuft
  *  /app      Besucher-App: Live-Programm, Challenges, Merch-Shop, Feedback (lib/portal.js)
  */
+// Fehlen Bibliotheken (z. B. nach dem Herunterladen als ZIP), werden sie zuerst automatisch installiert
+if (!process.env.WOC_CHILD) require('./lib/deps')(__dirname);
 // Läuft als kleiner Wächter, der den eigentlichen Server bei Bedarf neu startet (lib/supervisor.js)
 if (require('./lib/supervisor')(__filename)) return;
 
