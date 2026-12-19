@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall of Content – Präsentation</title>
+<style>
+  :root {
+    --bg: #07060f;
+    --ink: #f4f2ff;
+    --muted: #a7a3c2;
+    --pink: #ff2e93;
+    --violet: #8b5cf6;
+    --cyan: #22d3ee;
+    --lime: #b6f36a;
+    --card: rgba(255,255,255,.055);
+    --line: rgba(255,255,255,.12);
+    --grad: linear-gradient(100deg, var(--pink), var(--violet) 45%, var(--cyan));
+    --ease: cubic-bezier(.22,1,.36,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: "Outfit", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; }
+
+  /* ---------- animierter Hintergrund ---------- */
+  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+  .blob { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(90px); opacity: .38;
+    mix-blend-mode: screen; transition: transform 1.6s var(--ease), background 1.6s ease; }
+  .b1 { background: radial-gradient(circle, var(--pink), transparent 65%); top: -25vmax; left: -15vmax; animation: drift1 26s ease-in-out infinite alternate; }
+  .b2 { background: radial-gradient(circle, var(--violet), transparent 65%); bottom: -30vmax; right: -20vmax; animation: drift2 32s ease-in-out infinite alternate; }
+  .b3 { background: radial-gradient(circle, var(--cyan), transparent 65%); top: 30%; left: 40%; width: 40vmax; height: 40vmax; opacity: .22; animation: drift3 22s ease-in-out infinite alternate; }
+  @keyframes drift1 { to { translate: 18vmax 12vmax; } }
+  @keyframes drift2 { to { translate: -16vmax -10vmax; } }
+  @keyframes drift3 { 0% { translate: -20vmax -5vmax; } 100% { translate: 10vmax 8vmax; } }
+  .grid { position: absolute; inset: -50%; background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 64px 64px; transform: perspective(900px) rotateX(58deg) translateY(-8%);
+    mask-image: radial-gradient(ellipse at 50% 40%, #000 10%, transparent 60%);
+    animation: gridmove 18s linear infinite; }
+  @keyframes gridmove { to { background-position: 0 64px, 64px 0; } }
+  .tiles { position: absolute; inset: 0; }
+  .tile { position: absolute; border-radius: 18%; opacity: .0; border: 1px solid rgba(255,255,255,.12);
+    background: linear-gradient(140deg, rgba(255,46,147,.18), rgba(34,211,238,.08));
+    animation: floaty linear infinite; }
+  @keyframes floaty {
+    0% { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+    10%, 85% { opacity: .55; }
+    100% { transform: translateY(-30vh) rotate(160deg); opacity: 0; }
+  }
+  .noise { position: absolute; inset: 0; opacity: .06; pointer-events: none;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+  /* ---------- Folien ---------- */
+  .deck { position: fixed; inset: 0; z-index: 1; }
+  .slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+    padding: 7vh 7vw 9vh; opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateX(6vw) scale(.97); filter: blur(8px);
+    transition: opacity .8s var(--ease), transform .9s var(--ease), filter .8s var(--ease), visibility 0s .9s; }
+  .slide.before { transform: translateX(-6vw) scale(.97); }
+  .slide.active { opacity: 1; visibility: visible; pointer-events: auto; transform: none; filter: none;
+    transition: opacity .8s var(--ease) .12s, transform .9s var(--ease) .12s, filter .8s var(--ease) .12s, visibility 0s; }
+
+  /* gestaffeltes Einblenden */
+  .r { opacity: 0; transform: translateY(28px); filter: blur(6px); }
+  .slide.active .r { animation: rise .9s var(--ease) forwards; animation-delay: calc(.25s + var(--i, 0) * .09s); }
+  .slide.active .r.pop { animation-name: pop; }
+  .slide.active .r.left { animation-name: fromleft; }
+  @keyframes rise { to { opacity: 1; transform: none; filter: none; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.85) rotate(-2deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes fromleft { from { opacity: 0; transform: translateX(-40px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+  /* Typografie */
+  .eyebrow { font-size: clamp(11px, 1.05vw, 15px); letter-spacing: .32em; text-transform: uppercase; color: var(--lime);
+    font-weight: 600; margin-bottom: 2.2vh; display: flex; align-items: center; gap: .8em; }
+  .eyebrow::before { content: ""; width: 2.2em; height: 2px; background: var(--grad); border-radius: 2px; }
+  h1 { font-size: clamp(44px, 8.4vw, 150px); line-height: .92; font-weight: 800; letter-spacing: -.035em; }
+  h2 { font-size: clamp(30px, 4.6vw, 76px); line-height: 1.02; font-weight: 750; letter-spacing: -.03em; margin-bottom: 4vh; max-width: 18ch; }
+  .grad { background: var(--grad); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: sheen 8s ease-in-out infinite alternate; }
+  @keyframes sheen { to { background-position: 100% 0; } }
+  .lead { font-size: clamp(16px, 1.7vw, 28px); color: var(--muted); line-height: 1.45; max-width: 46ch; }
+  .lead b { color: var(--ink); font-weight: 600; }
+  .small { font-size: clamp(12px, 1vw, 16px); color: var(--muted); }
+
+  /* Karten */
+  .cards { display: grid; gap: clamp(10px, 1.4vw, 22px); }
+  .c2 { grid-template-columns: repeat(2, 1fr); }
+  .c3 { grid-template-columns: repeat(3, 1fr); }
+  .c4 { grid-template-columns: repeat(4, 1fr); }
+  .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 22px;
+    padding: clamp(14px, 1.6vw, 28px); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden;
+    transition: transform .4s var(--ease), border-color .4s; }
+  .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
+    background: linear-gradient(140deg, rgba(255,46,147,.6), transparent 40%, transparent 60%, rgba(34,211,238,.5));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; }
+  .card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,.25); }
+  .card .ic { font-size: clamp(22px, 2.3vw, 38px); margin-bottom: 1.2vh; display: inline-grid; place-items: center;
+    width: 2em; height: 2em; border-radius: 14px; background: rgba(255,255,255,.06); }
+  .card h3 { font-size: clamp(15px, 1.45vw, 24px); font-weight: 650; margin-bottom: .5vh; letter-spacing: -.01em; }
+  .card p { font-size: clamp(12px, 1.05vw, 17px); color: var(--muted); line-height: 1.4; }
+  .card code, .lead code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9em; color: var(--cyan); }
+
+  /* Layout-Helfer */
+  .split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 5vw; align-items: center; }
+  .stack > * + * { margin-top: 2.2vh; }
+
+  /* Titel */
+  .title { align-items: flex-start; }
+  .title .logo { height: clamp(26px, 3.4vw, 54px); margin-bottom: 5vh; opacity: .95; }
+  .title .sub { margin-top: 4vh; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 5vh; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: .55em 1.1em; font-size: clamp(12px, 1vw, 16px);
+    color: var(--ink); background: rgba(255,255,255,.04); backdrop-filter: blur(10px); }
+  .chip i { font-style: normal; color: var(--pink); margin-right: .4em; }
+
+  /* großes Statement */
+  .big { font-size: clamp(26px, 3.4vw, 58px); font-weight: 650; line-height: 1.15; letter-spacing: -.02em; max-width: 22ch; }
+  .big .dim { color: #5d5976; }
+
+  /* Ablauf */
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6vw; position: relative; }
+  .flow::before { content: ""; position: absolute; top: 3.2vw; left: 6%; right: 6%; height: 2px; background: var(--grad); opacity: .35; }
+  .step { text-align: left; }
+  .step .num { width: 6.4vw; height: 6.4vw; min-width: 54px; min-height: 54px; border-radius: 50%; display: grid; place-items: center;
+    font-weight: 800; font-size: clamp(18px, 2vw, 34px); background: #0f0d1f; border: 2px solid transparent;
+    background-image: linear-gradient(#0f0d1f, #0f0d1f), var(--grad); background-origin: border-box; background-clip: padding-box, border-box;
+    margin-bottom: 2.4vh; box-shadow: 0 0 40px rgba(139,92,246,.35); position: relative; }
+  .step h3 { font-size: clamp(16px, 1.6vw, 26px); margin-bottom: .6vh; }
+  .step p { color: var(--muted); font-size: clamp(12px, 1.1vw, 18px); line-height: 1.4; }
+
+  /* Screenshots */
+  .shot { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #0d0b1a;
+    box-shadow: 0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.03); position: relative; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .shot figcaption { position: absolute; left: 10px; bottom: 10px; font-size: clamp(10px, .85vw, 14px);
+    background: rgba(7,6,15,.72); backdrop-filter: blur(8px); padding: .35em .8em; border-radius: 999px; border: 1px solid var(--line); }
+  .gallery { display: grid; gap: 1.4vw; height: 64vh; }
+  .g-wall { grid-template-columns: 2fr 1fr 1fr; height: auto; }
+  .g-wall figure { aspect-ratio: 16/9; }
+  .g-wall .main { grid-row: span 2; aspect-ratio: auto; }
+  .phones { display: flex; gap: 1.2vw; align-items: center; }
+  .phones .shot { height: 52vh; flex: none; }
+  .phones .shot img { width: auto; height: 100%; }
+  .mixed { display: flex; gap: 2.4vw; align-items: center; }
+  .mixed .side { flex: 1; min-width: 0; }
+  .float-a { animation: bob 7s ease-in-out infinite; }
+  .float-b { animation: bob 8s ease-in-out infinite -3s; }
+  @keyframes bob { 50% { translate: 0 -8px; } }
+  .diagram { background: #f4f4f8; padding: 0; }
+  .diagram img { object-fit: contain; object-position: center; }
+
+  /* Sicherheit */
+  .badge { display: inline-flex; align-items: center; gap: .5em; font-size: clamp(11px, .95vw, 15px); padding: .35em .9em;
+    border-radius: 999px; background: rgba(182,243,106,.1); color: var(--lime); border: 1px solid rgba(182,243,106,.3); margin-bottom: 3vh; }
+  .stat { font-size: clamp(36px, 5vw, 86px); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 1.4vh 1.6vw; align-items: baseline; }
+  .kv dt { font-weight: 650; font-size: clamp(14px, 1.3vw, 22px); }
+  .kv dd { color: var(--muted); font-size: clamp(13px, 1.15vw, 19px); }
+  .sc { height: 66vh; }
+  .sc img { object-position: top; }
+  .pan img { animation: pan 22s ease-in-out infinite alternate; height: auto; object-fit: initial; }
+  @keyframes pan { from { transform: translateY(0); } to { transform: translateY(calc(-100% + 66vh)); } }
+
+  /* Danke */
+  .end { align-items: center; text-align: center; }
+  .end h1 { font-size: clamp(56px, 11vw, 190px); }
+  .ring { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; left: 50%; top: 50%; translate: -50% -50%;
+    border: 1px solid rgba(255,255,255,.08); animation: spin 40s linear infinite; z-index: -1; }
+  .ring::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; top: -7px; left: 50%;
+    background: var(--pink); box-shadow: 0 0 24px var(--pink); }
+  .ring.r2 { width: 92vmin; height: 92vmin; animation-duration: 60s; animation-direction: reverse; }
+  .ring.r2::after { background: var(--cyan); box-shadow: 0 0 24px var(--cyan); }
+  @keyframes spin { to { rotate: 360deg; } }
+
+  /* ---------- UI ---------- */
+  .progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--grad); z-index: 5; width: 0;
+    transition: width .8s var(--ease); box-shadow: 0 0 16px rgba(255,46,147,.7); }
+  .hud { position: fixed; z-index: 5; bottom: 3.2vh; left: 7vw; right: 7vw; display: flex; justify-content: space-between; align-items: center;
+    font-size: clamp(11px, .9vw, 14px); color: var(--muted); pointer-events: none; }
+  .hud .brand { display: flex; align-items: center; gap: .8em; letter-spacing: .2em; text-transform: uppercase; }
+  .hud .brand img { height: 1.6em; opacity: .7; }
+  .counter { font-variant-numeric: tabular-nums; letter-spacing: .12em; pointer-events: auto; display: flex; align-items: center; gap: 1em; }
+  .counter b { color: var(--ink); font-weight: 600; }
+  .nav { background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--ink); width: 34px; height: 34px; border-radius: 50%;
+    cursor: pointer; font-size: 15px; transition: background .3s; }
+  .nav:hover { background: rgba(255,255,255,.16); }
+  .dots { position: fixed; right: 2vw; top: 50%; translate: 0 -50%; z-index: 5; display: flex; flex-direction: column; gap: 9px; }
+  .dots button { width: 7px; height: 7px; border-radius: 99px; border: 0; background: rgba(255,255,255,.22); cursor: pointer;
+    transition: height .5s var(--ease), background .4s; }
+  .dots button.on { height: 26px; background: var(--grad); }
+  .hint { position: fixed; z-index: 5; left: 50%; bottom: 3.2vh; translate: -50% 0; font-size: 12px; color: var(--muted);
+    opacity: .8; transition: opacity 1s; pointer-events: none; }
+  .hint.gone { opacity: 0; }
+
+  @media (max-width: 820px) {
+    .split, .c3, .c4 { grid-template-columns: 1fr 1fr; }
+    .split { gap: 3vh; }
+    .mixed { flex-direction: column; } .phones .shot { height: 34vh; }
+    .flow { grid-template-columns: 1fr 1fr; row-gap: 4vh; }
+    .flow::before { display: none; }
+    .dots { display: none; }
+    .slide { padding: 6vh 6vw 11vh; overflow-y: auto; justify-content: flex-start; }
+  }
+  /* ?static: ohne Einblend-Animationen (Drucken, Vorschau) */
+  .static .r, .static .slide.active .r { animation: none !important; opacity: 1; transform: none; filter: none; }
+  .static .slide { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .2s !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <div class="grid"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="noise"></div>
+</div>
+
+<div class="progress" id="progress"></div>
+
+<main class="deck" id="deck">
+
+  <!-- 1 Titel -->
+  <section class="slide title" data-hue="0">
+    <img class="logo r" src="img/tecspace-lok-weiss.svg" alt="tecspaze">
+    <div class="eyebrow r">Projektpräsentation</div>
+    <h1 class="r"><span class="grad">Wall of</span><br>Content</h1>
+    <p class="lead sub r">Ein großer Bildschirm voller schwebender Bilder und Videos – gefüllt von den Gästen selbst.</p>
+    <div class="chips">
+      <span class="chip r"><i>●</i>Wall</span>
+      <span class="chip r"><i>●</i>Fotostation</span>
+      <span class="chip r"><i>●</i>Color Hunt &amp; Quiz</span>
+      <span class="chip r"><i>●</i>Besucher-App</span>
+      <span class="chip r"><i>●</i>Admin-Panel</span>
+    </div>
+  </section>
+
+  <!-- 2 Problem / Idee -->
+  <section class="slide" data-hue="1">
+    <div class="eyebrow r">Problem &amp; Idee</div>
+    <div class="split">
+      <div class="stack">
+        <p class="big r">Auf Events entstehen hunderte Momente – <span class="dim">und landen ungesehen auf den Handys der Gäste.</span></p>
+      </div>
+      <div class="cards">
+        <div class="card r left"><h3>💡 Die Idee</h3><p>Ein Bildschirm vor Ort, auf dem Fotos, Videos und Mitmach-Aktionen live zusammenlaufen.</p></div>
+        <div class="card r left"><h3>📶 Lokal statt Cloud</h3><p>Ein Laptop als Server, alle Geräte im selben WLAN – keine App-Installation für Gäste.</p></div>
+        <div class="card r left"><h3>🎛️ Volle Kontrolle</h3><p>Das Team steuert alles live über ein Admin-Panel.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Was ist Wall of Content -->
+  <section class="slide" data-hue="2">
+    <div class="eyebrow r">Was ist Wall of Content?</div>
+    <div class="split">
+      <div class="stack">
+        <h2 class="r">Ein Server. <span class="grad">Viele Bildschirme.</span></h2>
+        <dl class="kv">
+          <dt class="r">🖥️ Wall</dt><dd class="r">großer (Touch-)Bildschirm, Kacheln schweben, Tipp spielt ab</dd>
+          <dt class="r">📸 Fotostation</dt><dd class="r">iPad oder Handy: Rahmen wählen, Foto, QR-Code</dd>
+          <dt class="r">📱 Gäste</dt><dd class="r">scannen QR-Codes – Color Hunt, Quiz, Besucher-App</dd>
+          <dt class="r">🛠️ Admin</dt><dd class="r">Laptop steuert Inhalte, Show und Sicherheit</dd>
+        </dl>
+      </div>
+      <figure class="shot diagram r pop float-a" style="aspect-ratio:16/9">
+        <img src="img/grundstruktur.png" alt="Grundstruktur: Admin-Laptop, Touch-Fernseher und iPads am Tisch">
+        <figcaption style="color:var(--ink)">Grundstruktur des Aufbaus</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 4 Funktionen -->
+  <section class="slide" data-hue="3">
+    <div class="eyebrow r">Funktionen</div>
+    <h2 class="r">Mehr als eine <span class="grad">Diashow</span></h2>
+    <div class="cards c4">
+      <div class="card r pop"><div class="ic">🌊</div><h3>Wall-Layouts</h3><p>Schwebende Kacheln, Bühne oder Mosaik</p></div>
+      <div class="card r pop"><div class="ic">📸</div><h3>Fotostation</h3><p>Rahmen, Countdown, Download per QR</p></div>
+      <div class="card r pop"><div class="ic">🎨</div><h3>Color Hunt</h3><p>5 Fotos in deiner Farbe – Sieger auf der Wall</p></div>
+      <div class="card r pop"><div class="ic">🧠</div><h3>Quiz</h3><p>Mit Rangliste auf dem iPad</p></div>
+      <div class="card r pop"><div class="ic">📱</div><h3>Besucher-App</h3><p>Programm, Challenges, Shop-Coupons, Feedback</p></div>
+      <div class="card r pop"><div class="ic">📍</div><h3>Moments</h3><p>Redaktion postet live vom Handy</p></div>
+      <div class="card r pop"><div class="ic">📡</div><h3>Livestream</h3><p>OBS streamt per RTMP direkt auf die Wall</p></div>
+      <div class="card r pop"><div class="ic">🎵</div><h3>Läuft gerade</h3><p>Songtitel &amp; Cover als drehende Platte</p></div>
+    </div>
+  </section>
+
+  <!-- 5 Ablauf -->
+  <section class="slide" data-hue="4">
+    <div class="eyebrow r">Ablauf an der Fotostation</div>
+    <h2 class="r">Vom Klick zur <span class="grad">Wall</span> in Sekunden</h2>
+    <div class="flow">
+      <div class="step r"><div class="num">1</div><h3>Start</h3><p>Station öffnen, Rahmen auswählen</p></div>
+      <div class="step r"><div class="num">2</div><h3>Foto</h3><p>Auslöser, Countdown, Klick</p></div>
+      <div class="step r"><div class="num">3</div><h3>Zustimmen</h3><p>Haken „Mein Foto auf der Wall anzeigen“ – freiwillig</p></div>
+      <div class="step r"><div class="num">4</div><h3>Teilen</h3><p>Erscheint auf der Wall · QR-Code zum Mitnehmen (falls aktiviert)</p></div>
+    </div>
+  </section>
+
+  <!-- 6 Screenshots: Wall -->
+  <section class="slide" data-hue="5">
+    <div class="eyebrow r">Einblicke · Die Wall</div>
+    <div class="gallery g-wall">
+      <figure class="shot main r pop"><img src="img/wall-schweben.jpg" alt="Wall mit schwebenden Kacheln"><figcaption>Schwebende Kacheln</figcaption></figure>
+      <figure class="shot r pop"><img src="img/wall-buehne.jpg" alt="Wall im Bühnen-Layout"><figcaption>Bühne</figcaption></figure>
+      <figure class="shot r pop"><img src="img/wall-mosaik.jpg" alt="Wall im Mosaik-Layout"><figcaption>Mosaik</figcaption></figure>
+      <figure class="shot r pop"><img src="img/wall-qr-rangliste.jpg" alt="Wall mit QR-Codes und Rangliste"><figcaption>QR-Codes &amp; Rangliste</figcaption></figure>
+      <figure class="shot r pop"><img src="img/quiz-frage.jpg" alt="Quiz-Frage auf dem iPad"><figcaption>Quiz</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 7 Screenshots: Mobil & Admin -->
+  <section class="slide" data-hue="6">
+    <div class="eyebrow r">Einblicke · Handy &amp; Admin</div>
+    <div class="mixed">
+      <div class="phones">
+        <figure class="shot r pop float-a"><img src="img/station-rahmen.jpg" alt="Fotostation: Rahmen wählen"><figcaption>Station</figcaption></figure>
+        <figure class="shot r pop float-b"><img src="img/hunt-farbe.jpg" alt="Color Hunt: zugeteilte Farbe"><figcaption>Color Hunt</figcaption></figure>
+        <figure class="shot r pop float-a"><img src="img/app-programm.jpg" alt="Besucher-App: Programm"><figcaption>App</figcaption></figure>
+        <figure class="shot r pop float-b"><img src="img/live-moment.jpg" alt="Moments: Redaktion postet live"><figcaption>Moments</figcaption></figure>
+      </div>
+      <div class="side stack">
+        <figure class="shot r pop" style="aspect-ratio:16/10"><img src="img/admin-neu-show.jpg" alt="Admin-Panel: Show-Modus"><figcaption>Admin · Show</figcaption></figure>
+        <p class="lead r" style="font-size:clamp(14px,1.3vw,22px)">Gäste brauchen <b>keine App</b> – nur den QR-Code. Das Team steuert alles live im <b>Admin-Panel</b>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 Technik -->
+  <section class="slide" data-hue="7">
+    <div class="eyebrow r">Technik</div>
+    <h2 class="r">Schlank, lokal, <span class="grad">startklar</span></h2>
+    <div class="cards c3">
+      <div class="card r"><div class="ic">⚙️</div><h3>Node.js + Express</h3><p>Ein Server-Prozess (Node ≥ 20), Oberfläche in reinem HTML/CSS/JS</p></div>
+      <div class="card r"><div class="ic">🌐</div><h3>Ports im WLAN</h3><p><code>3000</code> HTTP · <code>3443</code> HTTPS (Kamera) · <code>1935</code> RTMP</p></div>
+      <div class="card r"><div class="ic">⚡</div><h3>Live-Updates</h3><p>Änderungen im Admin wirken sofort auf Wall &amp; Geräten</p></div>
+      <div class="card r"><div class="ic">🗂️</div><h3>Daten getrennt</h3><p>Eigener Datenordner außerhalb des Programms – Updates ohne Datenverlust</p></div>
+      <div class="card r"><div class="ic">🍏</div><h3>Ein Doppelklick</h3><p><code>Start-Mac.command</code> – fehlende Bibliotheken werden automatisch installiert</p></div>
+      <div class="card r"><div class="ic">🧪</div><h3>Getestet</h3><p>Sicherheits-, Regressions- und Browsertests mit <code>node --test</code></p></div>
+    </div>
+  </section>
+
+  <!-- 9 Sicherheit 1: Anmeldung -->
+  <section class="slide" data-hue="8">
+    <div class="eyebrow r">Sicherheit · 1/3 · Anmeldung</div>
+    <div class="split">
+      <div class="stack">
+        <span class="badge r">🔐 Pflicht für alle Admins</span>
+        <h2 class="r">Passwort <span class="grad">+ Handy</span></h2>
+        <p class="lead r">Zwei-Faktor-Anmeldung per <b>Passkey</b> (Face ID, Fingerabdruck, PIN) oder <b>Authenticator-App</b>. Keine SMS.</p>
+      </div>
+      <div class="cards c2">
+        <div class="card r"><h3>🧾 Backup-Codes</h3><p>10 Einmal-Codes, mit scrypt gehasht</p></div>
+        <div class="card r"><h3>⛔ Sperren</h3><p>Nach zu vielen falschen Passwörtern oder Codes</p></div>
+        <div class="card r"><h3>👥 Rollen</h3><p>Redaktion · Admin · Global Admin – geprüft auf dem Server</p></div>
+        <div class="card r"><h3>📲 Step-up</h3><p>Kritische Aktionen brauchen eine frische Handy-Bestätigung</p></div>
+        <div class="card r"><h3>🆕 Neue Geräte</h3><p>Redaktion braucht einen Freigabe-Code vom Global Admin</p></div>
+        <div class="card r"><h3>🚫 Keine Hintertür</h3><p>Kein Master- oder Standardpasswort</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 Sicherheit 2: Daten & Server -->
+  <section class="slide" data-hue="9">
+    <div class="eyebrow r">Sicherheit · 2/3 · Daten &amp; Server</div>
+    <h2 class="r">Verschlüsselt und <span class="grad">gehärtet</span></h2>
+    <div class="cards c3">
+      <div class="card r"><div class="ic">🗝️</div><h3>AES-256-GCM</h3><p>Datenbank, HTTPS-Schlüssel, Protokoll und Sicherungen – Schlüssel getrennt im macOS-Schlüsselbund</p></div>
+      <div class="card r"><div class="ic">🔑</div><h3>scrypt</h3><p>Passwörter nie im Klartext, nach OWASP-Empfehlung gehasht</p></div>
+      <div class="card r"><div class="ic">🍪</div><h3>Sitzungen</h3><p>256-Bit-Tokens, nur als Hash gespeichert · HttpOnly, SameSite=Strict · Abmeldung nach 30 Min</p></div>
+      <div class="card r"><div class="ic">🔒</div><h3>Nur HTTPS im Netz</h3><p>Admin, Live-Kamera und Team-Chat nicht per unverschlüsseltem HTTP</p></div>
+      <div class="card r"><div class="ic">🧱</div><h3>Strenge CSP &amp; Header</h3><p>Schutz vor XSS und Cross-Site-Anfragen, Rate-Limits</p></div>
+      <div class="card r"><div class="ic">🔍</div><h3>Upload-Prüfung</h3><p>Dateityp am echten Inhalt erkannt, SVG mit Skripten abgelehnt</p></div>
+    </div>
+  </section>
+
+  <!-- 11 Sicherheit 3: Protokoll -->
+  <section class="slide" data-hue="10">
+    <div class="eyebrow r">Sicherheit · 3/3 · Nachvollziehbarkeit</div>
+    <div class="split">
+      <div class="stack">
+        <h2 class="r">Nichts geschieht <span class="grad">unbemerkt</span></h2>
+        <dl class="kv">
+          <dt class="r">⛓️ Audit-Log</dt><dd class="r">fälschungssicher per Hash-Kette, lokal verschlüsselt</dd>
+          <dt class="r">☁️ Supabase</dt><dd class="r">zentrale Kopie – Ändern und Löschen per Trigger blockiert, auch für Admins</dd>
+          <dt class="r">🚨 Security Center</dt><dd class="r">Warnungen im Admin-Panel, optional per E-Mail</dd>
+          <dt class="r">🙈 Nie im Log</dt><dd class="r">Passwörter, Codes, Tokens, 2FA-Geheimnisse</dd>
+        </dl>
+        <div class="r" style="display:flex;gap:2.4vw;align-items:flex-end;margin-top:4vh">
+          <div><div class="stat grad">37</div><div class="small">automatische Tests</div></div>
+          <div><div class="stat grad">0</div><div class="small">Schwachstellen laut npm audit</div></div>
+        </div>
+      </div>
+      <figure class="shot sc pan r pop"><img src="img/security-center.png" alt="Security Center im Admin-Panel"><figcaption>Security Center</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 12 Datenschutz & Moderation -->
+  <section class="slide" data-hue="11">
+    <div class="eyebrow r">Datenschutz &amp; Moderation</div>
+    <h2 class="r">Die Gäste <span class="grad">entscheiden</span></h2>
+    <div class="cards c3">
+      <div class="card r pop"><div class="ic">✅</div><h3>Nur mit Zustimmung</h3><p>Fotos ohne Haken des Gastes kann der Server nicht auf die Wall legen</p></div>
+      <div class="card r pop"><div class="ic">👀</div><h3>Freigabe-Pflicht</h3><p>Optional: Fotos und Moments erst nach Prüfung im Admin sichtbar</p></div>
+      <div class="card r pop"><div class="ic">⬇️</div><h3>Download aus</h3><p>Foto-Download per QR ist standardmäßig deaktiviert</p></div>
+      <div class="card r pop"><div class="ic">🗑️</div><h3>Auto-Löschen</h3><p>Alte Fotos nach einstellbarer Zeit automatisch entfernen</p></div>
+      <div class="card r pop"><div class="ic">🏠</div><h3>Daten bleiben vor Ort</h3><p>Fotos und Inhalte liegen auf dem Laptop – nicht in der Cloud</p></div>
+      <div class="card r pop"><div class="ic">🤏</div><h3>Datensparsam</h3><p>Protokoll ohne Gästenamen und Fotos · kein Fingerprinting · Supabase in Frankfurt</p></div>
+    </div>
+  </section>
+
+  <!-- 13 Ausblick -->
+  <section class="slide" data-hue="12">
+    <div class="eyebrow r">Ausblick</div>
+    <div class="split">
+      <h2 class="r">Was <span class="grad">als Nächstes</span> kommt</h2>
+      <div class="cards">
+        <div class="card r left"><h3>🧱 Verbund-Wall</h3><p>Mehrere iPads nebeneinander als eine große Wall – noch experimentell</p></div>
+        <div class="card r left"><h3>📱 Praxistest Sicherheit</h3><p>Passkey per echtem iPhone/Android, echte Authenticator-App, Mac-Schlüsselbund</p></div>
+        <div class="card r left"><h3>💻 Weitere Systeme</h3><p>Betrieb unter Windows ist bisher nicht getestet</p></div>
+        <div class="card r left"><h3>🔁 Routine</h3><p>Schlüssel alle 90 Tage rotieren, Passwörter und Stream-Keys erneuern</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 Danke -->
+  <section class="slide end" data-hue="13">
+    <div class="ring"></div><div class="ring r2"></div>
+    <div class="eyebrow r" style="justify-content:center">Wall of Content</div>
+    <h1 class="r"><span class="grad">Danke!</span></h1>
+    <p class="lead r" style="margin:4vh auto 0">Fragen? Ausprobieren? Einfach Foto machen.</p>
+    <img class="r" src="img/tecspace-lok-weiss.svg" alt="tecspaze" style="height:clamp(24px,2.8vw,44px);margin-top:6vh;opacity:.85">
+  </section>
+
+</main>
+
+<div class="dots" id="dots"></div>
+<div class="hud">
+  <div class="brand"><img src="img/tecspace-lok-weiss.svg" alt="">Wall of Content</div>
+  <div class="counter">
+    <button class="nav" id="prev" aria-label="Vorherige Folie">‹</button>
+    <span><b id="cur">01</b> / <span id="tot">00</span></span>
+    <button class="nav" id="next" aria-label="Nächste Folie">›</button>
+  </div>
+</div>
+<div class="hint" id="hint">← → oder Leertaste · F für Vollbild</div>
+
+<script>
+(() => {
+  if (/[?&]static\b/.test(location.search)) document.documentElement.classList.add('static');
+  const slides = [...document.querySelectorAll('.slide')];
+  const n = slides.length;
+  const pad = (x) => String(x).padStart(2, '0');
+  const $ = (id) => document.getElementById(id);
+  const blobs = document.querySelectorAll('.blob');
+  const palettes = [
+    ['#ff2e93', '#8b5cf6', '#22d3ee'], ['#f97316', '#ff2e93', '#8b5cf6'], ['#22d3ee', '#8b5cf6', '#ff2e93'],
+    ['#8b5cf6', '#22d3ee', '#b6f36a'], ['#ff2e93', '#f97316', '#22d3ee'], ['#6366f1', '#ff2e93', '#22d3ee'],
+    ['#22d3ee', '#ff2e93', '#8b5cf6'], ['#3b82f6', '#8b5cf6', '#22d3ee'], ['#10b981', '#3b82f6', '#8b5cf6'],
+    ['#06b6d4', '#10b981', '#6366f1'], ['#ef4444', '#8b5cf6', '#22d3ee'], ['#b6f36a', '#22d3ee', '#8b5cf6'],
+    ['#8b5cf6', '#ff2e93', '#f97316'], ['#ff2e93', '#8b5cf6', '#22d3ee']
+  ];
+
+  // Stagger-Index pro Folie vergeben
+  slides.forEach((s) => s.querySelectorAll('.r').forEach((el, i) => el.style.setProperty('--i', i)));
+
+  $('tot').textContent = pad(n);
+  const dots = $('dots');
+  slides.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.setAttribute('aria-label', 'Folie ' + (i + 1));
+    b.onclick = () => go(i);
+    dots.appendChild(b);
+  });
+
+  let cur = -1;
+  function go(i) {
+    i = Math.max(0, Math.min(n - 1, i));
+    if (i === cur) return;
+    slides.forEach((s, k) => {
+      s.classList.toggle('active', k === i);
+      s.classList.toggle('before', k < i);
+      s.setAttribute('aria-hidden', k === i ? 'false' : 'true');
+    });
+    cur = i;
+    $('cur').textContent = pad(i + 1);
+    $('progress').style.width = ((i + 1) / n * 100) + '%';
+    [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    const p = palettes[i % palettes.length];
+    blobs.forEach((b, k) => {
+      b.style.background = `radial-gradient(circle, ${p[k]}, transparent 65%)`;
+      b.style.transform = `translate(${Math.sin(i * 1.7 + k) * 8}vmax, ${Math.cos(i * 1.3 + k) * 6}vmax)`;
+    });
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  const next = () => go(cur + 1), prev = () => go(cur - 1);
+  $('next').onclick = next; $('prev').onclick = prev;
+
+  let hintTimer = setTimeout(() => $('hint').classList.add('gone'), 5000);
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const k = e.key;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(k)) { e.preventDefault(); e.shiftKey && k === ' ' ? prev() : next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(n - 1);
+    else if (k === 'f' || k === 'F') {
+      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+    } else return;
+    $('hint').classList.add('gone'); clearTimeout(hintTimer);
+  });
+
+  // Wischen auf Touch-Geräten
+  let sx = 0, sy = 0, st = 0;
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3 && Date.now() - st < 800) dx < 0 ? next() : prev();
+  }, { passive: true });
+
+  // Mausrad (gedrosselt)
+  let wheelLock = 0;
+  document.addEventListener('wheel', (e) => {
+    if (Date.now() < wheelLock || Math.abs(e.deltaY) < 30) return;
+    if (e.target.closest('.slide') && e.target.closest('.slide').scrollHeight > innerHeight + 4) return;
+    wheelLock = Date.now() + 900; e.deltaY > 0 ? next() : prev();
+  }, { passive: true });
+
+  // schwebende Kacheln im Hintergrund
+  const tiles = $('tiles');
+  for (let k = 0; k < 14; k++) {
+    const t = document.createElement('div');
+    t.className = 'tile';
+    const s = 30 + Math.random() * 90;
+    Object.assign(t.style, { width: s + 'px', height: s + 'px', left: Math.random() * 100 + 'vw',
+      animationDuration: 22 + Math.random() * 26 + 's', animationDelay: -Math.random() * 40 + 's' });
+    tiles.appendChild(t);
+  }
+
+  window.addEventListener('hashchange', () => go(parseInt(location.hash.slice(1), 10) - 1 || 0));
+  go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
+})();
+</script>
+</body>
+</html>
