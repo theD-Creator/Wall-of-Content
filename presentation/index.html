@@ -5,503 +5,979 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wall of Content – Präsentation</title>
 <style>
-  :root {
-    --bg: #07060f;
-    --ink: #f4f2ff;
-    --muted: #a7a3c2;
-    --pink: #ff2e93;
-    --violet: #8b5cf6;
-    --cyan: #22d3ee;
-    --lime: #b6f36a;
-    --card: rgba(255,255,255,.055);
-    --line: rgba(255,255,255,.12);
-    --grad: linear-gradient(100deg, var(--pink), var(--violet) 45%, var(--cyan));
-    --ease: cubic-bezier(.22,1,.36,1);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
-    font-family: "Outfit", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-    -webkit-font-smoothing: antialiased; }
+/* =========================================================================
+   Wall of Content – Präsentation
+   Performance-Regeln: animiert werden nur transform und opacity
+   (Ausnahme: stroke-dashoffset an wenigen kleinen SVG-Strichen, einmalig).
+   Kein blur, kein backdrop-filter, keine animierten Schatten oder Gradients.
+   Animationen laufen nur auf der aktiven Folie (.on).
+   ========================================================================= */
+:root {
+  --bg: #000;
+  --ink: #f5f5f7;
+  --mut: #8e8e93;
+  --dim: #48484a;
+  --line: rgba(255,255,255,.14);
+  --panel: #0c0c0e;
+  --panel-line: #1f1f23;
+  --acc: #2f7dff;
+  --acc-ink: #fff;
+  /* Federkurven – werden per JS durch echte Feder-Simulation (linear()) ersetzt */
+  --sp-soft: cubic-bezier(.22,1,.36,1);   --sp-soft-d: 800ms;
+  --sp-bounce: cubic-bezier(.34,1.56,.64,1); --sp-bounce-d: 900ms;
+  --sp-snap: cubic-bezier(.34,1.9,.5,1);  --sp-snap-d: 500ms;
+  --expo: cubic-bezier(.76,0,.18,1);
+  --font: "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Inter, system-ui, -apple-system, Arial, sans-serif;
+  --mono: "SF Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: var(--font);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+img { display: block; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ic { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-  /* ---------- animierter Hintergrund ---------- */
-  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
-  .blob { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(90px); opacity: .38;
-    mix-blend-mode: screen; transition: transform 1.6s var(--ease), background 1.6s ease; }
-  .b1 { background: radial-gradient(circle, var(--pink), transparent 65%); top: -25vmax; left: -15vmax; animation: drift1 26s ease-in-out infinite alternate; }
-  .b2 { background: radial-gradient(circle, var(--violet), transparent 65%); bottom: -30vmax; right: -20vmax; animation: drift2 32s ease-in-out infinite alternate; }
-  .b3 { background: radial-gradient(circle, var(--cyan), transparent 65%); top: 30%; left: 40%; width: 40vmax; height: 40vmax; opacity: .22; animation: drift3 22s ease-in-out infinite alternate; }
-  @keyframes drift1 { to { translate: 18vmax 12vmax; } }
-  @keyframes drift2 { to { translate: -16vmax -10vmax; } }
-  @keyframes drift3 { 0% { translate: -20vmax -5vmax; } 100% { translate: 10vmax 8vmax; } }
-  .grid { position: absolute; inset: -50%; background-image:
-      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
-    background-size: 64px 64px; transform: perspective(900px) rotateX(58deg) translateY(-8%);
-    mask-image: radial-gradient(ellipse at 50% 40%, #000 10%, transparent 60%);
-    animation: gridmove 18s linear infinite; }
-  @keyframes gridmove { to { background-position: 0 64px, 64px 0; } }
-  .tiles { position: absolute; inset: 0; }
-  .tile { position: absolute; border-radius: 18%; opacity: .0; border: 1px solid rgba(255,255,255,.12);
-    background: linear-gradient(140deg, rgba(255,46,147,.18), rgba(34,211,238,.08));
-    animation: floaty linear infinite; }
-  @keyframes floaty {
-    0% { transform: translateY(110vh) rotate(0deg); opacity: 0; }
-    10%, 85% { opacity: .55; }
-    100% { transform: translateY(-30vh) rotate(160deg); opacity: 0; }
-  }
-  .noise { position: absolute; inset: 0; opacity: .06; pointer-events: none;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+/* ---------- Folien ---------- */
+.deck { position: fixed; inset: 0; }
+.slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+  padding: 8vh 7vw 10vh; visibility: hidden; opacity: 0; contain: layout paint; }
+.slide.cur { visibility: visible; opacity: 1; transition: opacity .45s ease .06s; will-change: opacity; }
+.slide.out { visibility: visible; opacity: 0; will-change: opacity, transform;
+  transform: translate3d(calc(var(--dir, 1) * -3vw), 0, 0) scale(.955);
+  transition: opacity .5s ease, transform .75s var(--sp-soft); }
 
-  /* ---------- Folien ---------- */
-  .deck { position: fixed; inset: 0; z-index: 1; }
-  .slide { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
-    padding: 7vh 7vw 9vh; opacity: 0; visibility: hidden; pointer-events: none;
-    transform: translateX(6vw) scale(.97); filter: blur(8px);
-    transition: opacity .8s var(--ease), transform .9s var(--ease), filter .8s var(--ease), visibility 0s .9s; }
-  .slide.before { transform: translateX(-6vw) scale(.97); }
-  .slide.active { opacity: 1; visibility: visible; pointer-events: auto; transform: none; filter: none;
-    transition: opacity .8s var(--ease) .12s, transform .9s var(--ease) .12s, filter .8s var(--ease) .12s, visibility 0s; }
+/* ---------- Einblendungen (nur auf .on) ----------
+   Grundzustand = Endzustand. Die Startwerte stehen nur in den Keyframes
+   (fill-mode both), dadurch ist ?static / reduced-motion automatisch korrekt. */
+.w { display: inline-block; overflow: hidden; vertical-align: bottom; padding: 0 .03em .14em; margin: 0 -.03em -.14em; }
+.w > span { display: inline-block; }
+.on .w > span { animation: wUp var(--sp-soft-d) var(--sp-soft) both; animation-delay: calc(var(--d, 0ms) + var(--wi, 0) * 42ms); }
+@keyframes wUp { from { transform: translate3d(0, 112%, 0); } }
 
-  /* gestaffeltes Einblenden */
-  .r { opacity: 0; transform: translateY(28px); filter: blur(6px); }
-  .slide.active .r { animation: rise .9s var(--ease) forwards; animation-delay: calc(.25s + var(--i, 0) * .09s); }
-  .slide.active .r.pop { animation-name: pop; }
-  .slide.active .r.left { animation-name: fromleft; }
-  @keyframes rise { to { opacity: 1; transform: none; filter: none; } }
-  @keyframes pop { from { opacity: 0; transform: scale(.85) rotate(-2deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
-  @keyframes fromleft { from { opacity: 0; transform: translateX(-40px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.on .fx { animation: fxUp var(--sp-soft-d) var(--sp-soft) both; animation-delay: var(--d, 0ms); }
+@keyframes fxUp { from { opacity: 0; transform: translate3d(0, 28px, 0); } }
+.on .fx.pop { animation-name: fxPop; animation-duration: var(--sp-bounce-d); animation-timing-function: var(--sp-bounce); }
+@keyframes fxPop { from { opacity: 0; transform: scale(.82) translate3d(0, 30px, 0); } }
+.on .fx.side { animation-name: fxSide; }
+@keyframes fxSide { from { opacity: 0; transform: translate3d(-36px, 0, 0); } }
+.on .fx.fade { animation-name: fxFade; animation-duration: .9s; animation-timing-function: ease; }
+@keyframes fxFade { from { opacity: 0; } }
 
-  /* Typografie */
-  .eyebrow { font-size: clamp(11px, 1.05vw, 15px); letter-spacing: .32em; text-transform: uppercase; color: var(--lime);
-    font-weight: 600; margin-bottom: 2.2vh; display: flex; align-items: center; gap: .8em; }
-  .eyebrow::before { content: ""; width: 2.2em; height: 2px; background: var(--grad); border-radius: 2px; }
-  h1 { font-size: clamp(44px, 8.4vw, 150px); line-height: .92; font-weight: 800; letter-spacing: -.035em; }
-  h2 { font-size: clamp(30px, 4.6vw, 76px); line-height: 1.02; font-weight: 750; letter-spacing: -.03em; margin-bottom: 4vh; max-width: 18ch; }
-  .grad { background: var(--grad); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: sheen 8s ease-in-out infinite alternate; }
-  @keyframes sheen { to { background-position: 100% 0; } }
-  .lead { font-size: clamp(16px, 1.7vw, 28px); color: var(--muted); line-height: 1.45; max-width: 46ch; }
-  .lead b { color: var(--ink); font-weight: 600; }
-  .small { font-size: clamp(12px, 1vw, 16px); color: var(--muted); }
+/* Masken-Vorhang für Bilder: Rahmen fährt hoch, Bild zählt gegen -> Reveal von unten */
+.reveal { overflow: hidden; }
+.on .reveal { animation: revA 1.05s var(--expo) both; animation-delay: var(--d, 0ms); }
+.on .reveal > img { animation: revB 1.05s var(--expo) both, revZ 1.6s var(--sp-soft) both; animation-delay: var(--d, 0ms); }
+@keyframes revA { from { transform: translate3d(0, 101%, 0); } }
+@keyframes revB { from { transform: translate3d(0, -101%, 0) scale(1.18); } }
+@keyframes revZ { from { scale: 1.12; } }
 
-  /* Karten */
-  .cards { display: grid; gap: clamp(10px, 1.4vw, 22px); }
-  .c2 { grid-template-columns: repeat(2, 1fr); }
-  .c3 { grid-template-columns: repeat(3, 1fr); }
-  .c4 { grid-template-columns: repeat(4, 1fr); }
-  .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 22px;
-    padding: clamp(14px, 1.6vw, 28px); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); overflow: hidden;
-    transition: transform .4s var(--ease), border-color .4s; }
-  .card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px;
-    background: linear-gradient(140deg, rgba(255,46,147,.6), transparent 40%, transparent 60%, rgba(34,211,238,.5));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .55; }
-  .card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,.25); }
-  .card .ic { font-size: clamp(22px, 2.3vw, 38px); margin-bottom: 1.2vh; display: inline-grid; place-items: center;
-    width: 2em; height: 2em; border-radius: 14px; background: rgba(255,255,255,.06); }
-  .card h3 { font-size: clamp(15px, 1.45vw, 24px); font-weight: 650; margin-bottom: .5vh; letter-spacing: -.01em; }
-  .card p { font-size: clamp(12px, 1.05vw, 17px); color: var(--muted); line-height: 1.4; }
-  .card code, .lead code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .9em; color: var(--cyan); }
+/* Haarlinien, die sich aufziehen */
+.hl { position: relative; }
+.hl::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line); transform-origin: left; }
+.on .hl::before { animation: hlGrow 1.1s var(--expo) both; animation-delay: var(--d, 0ms); }
+@keyframes hlGrow { from { transform: scaleX(0); } }
 
-  /* Layout-Helfer */
-  .split { display: grid; grid-template-columns: 1.05fr 1fr; gap: 5vw; align-items: center; }
-  .stack > * + * { margin-top: 2.2vh; }
+/* ---------- Typografie ---------- */
+.eyebrow { font-size: clamp(12px, 1vw, 16px); font-weight: 600; letter-spacing: .02em; color: var(--acc); margin-bottom: 2.4vh; }
+.eyebrow .muted { color: var(--mut); font-weight: 500; }
+h1 { font-size: clamp(56px, 10vw, 190px); line-height: .9; font-weight: 700; letter-spacing: -.055em; }
+h2 { font-size: clamp(36px, 5.2vw, 96px); line-height: .98; font-weight: 700; letter-spacing: -.045em; margin-bottom: 4.5vh; }
+h3 { font-size: clamp(15px, 1.35vw, 23px); font-weight: 600; letter-spacing: -.015em; }
+.acc { color: var(--acc); }
+.mut { color: var(--mut); }
+.lead { font-size: clamp(17px, 1.65vw, 29px); line-height: 1.35; color: var(--mut); max-width: 40ch; letter-spacing: -.01em; }
+.lead b { color: var(--ink); font-weight: 600; }
+p.t { font-size: clamp(13px, 1.02vw, 17px); color: var(--mut); line-height: 1.42; margin-top: .5vh; }
+code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 
-  /* Titel */
-  .title { align-items: flex-start; }
-  .title .logo { height: clamp(26px, 3.4vw, 54px); margin-bottom: 5vh; opacity: .95; }
-  .title .sub { margin-top: 4vh; }
-  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 5vh; }
-  .chip { border: 1px solid var(--line); border-radius: 999px; padding: .55em 1.1em; font-size: clamp(12px, 1vw, 16px);
-    color: var(--ink); background: rgba(255,255,255,.04); backdrop-filter: blur(10px); }
-  .chip i { font-style: normal; color: var(--pink); margin-right: .4em; }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 6vw; align-items: center; }
 
-  /* großes Statement */
-  .big { font-size: clamp(26px, 3.4vw, 58px); font-weight: 650; line-height: 1.15; letter-spacing: -.02em; max-width: 22ch; }
-  .big .dim { color: #5d5976; }
+/* ---------- 1 Titel ---------- */
+.title { display: grid; grid-template-columns: 1.15fr 1fr; gap: 5vw; align-items: center; }
+.title .logo { height: clamp(24px, 2.8vw, 46px); margin-bottom: 6vh; }
+.title .lead { margin-top: 4.5vh; }
+.tags { display: flex; flex-wrap: wrap; gap: 0 1.4em; margin-top: 5vh; font-size: clamp(12px, 1vw, 16px); color: var(--mut); }
+.tags span { position: relative; padding-left: 1em; }
+.tags span::before { content: ""; position: absolute; left: 0; top: .55em; width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
+.mosaic { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 1vw; height: 62vh; }
+.mosaic figure { border-radius: 1.4vw; overflow: hidden; background: #111; }
+.mosaic img { width: 100%; height: 100%; object-fit: cover; }
+.mosaic .tall { grid-row: span 2; }
 
-  /* Ablauf */
-  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6vw; position: relative; }
-  .flow::before { content: ""; position: absolute; top: 3.2vw; left: 6%; right: 6%; height: 2px; background: var(--grad); opacity: .35; }
-  .step { text-align: left; }
-  .step .num { width: 6.4vw; height: 6.4vw; min-width: 54px; min-height: 54px; border-radius: 50%; display: grid; place-items: center;
-    font-weight: 800; font-size: clamp(18px, 2vw, 34px); background: #0f0d1f; border: 2px solid transparent;
-    background-image: linear-gradient(#0f0d1f, #0f0d1f), var(--grad); background-origin: border-box; background-clip: padding-box, border-box;
-    margin-bottom: 2.4vh; box-shadow: 0 0 40px rgba(139,92,246,.35); position: relative; }
-  .step h3 { font-size: clamp(16px, 1.6vw, 26px); margin-bottom: .6vh; }
-  .step p { color: var(--muted); font-size: clamp(12px, 1.1vw, 18px); line-height: 1.4; }
+/* ---------- 2 Problem ---------- */
+.statement { font-size: clamp(30px, 4.1vw, 74px); font-weight: 650; line-height: 1.08; letter-spacing: -.04em; max-width: 20ch; }
+.statement .gone { color: var(--dim); }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vw; margin-top: 8vh; }
+.trio > div { padding-top: 2.6vh; }
+.trio .ic { color: var(--acc); width: 32px; height: 32px; margin-bottom: 1.6vh; }
 
-  /* Screenshots */
-  .shot { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: #0d0b1a;
-    box-shadow: 0 30px 80px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(255,255,255,.03); position: relative; }
-  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .shot figcaption { position: absolute; left: 10px; bottom: 10px; font-size: clamp(10px, .85vw, 14px);
-    background: rgba(7,6,15,.72); backdrop-filter: blur(8px); padding: .35em .8em; border-radius: 999px; border: 1px solid var(--line); }
-  .gallery { display: grid; gap: 1.4vw; height: 64vh; }
-  .g-wall { grid-template-columns: 2fr 1fr 1fr; height: auto; }
-  .g-wall figure { aspect-ratio: 16/9; }
-  .g-wall .main { grid-row: span 2; aspect-ratio: auto; }
-  .phones { display: flex; gap: 1.2vw; align-items: center; }
-  .phones .shot { height: 52vh; flex: none; }
-  .phones .shot img { width: auto; height: 100%; }
-  .mixed { display: flex; gap: 2.4vw; align-items: center; }
-  .mixed .side { flex: 1; min-width: 0; }
-  .float-a { animation: bob 7s ease-in-out infinite; }
-  .float-b { animation: bob 8s ease-in-out infinite -3s; }
-  @keyframes bob { 50% { translate: 0 -8px; } }
-  .diagram { background: #f4f4f8; padding: 0; }
-  .diagram img { object-fit: contain; object-position: center; }
+/* ---------- 3 Aufbau-Diagramm ---------- */
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 0 2vw; }
+.kv > * { padding: 1.7vh 0; }
+.kv dt { font-weight: 600; font-size: clamp(15px, 1.3vw, 22px); display: flex; align-items: center; gap: .6em; }
+.kv dt .ic { width: 22px; height: 22px; color: var(--acc); }
+.kv dd { color: var(--mut); font-size: clamp(14px, 1.15vw, 19px); line-height: 1.4; }
+.diagram { width: 100%; height: auto; overflow: visible; }
+.diagram .dev { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.diagram .wire { stroke: var(--dim); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.diagram text { fill: var(--mut); font: 500 13px var(--font); text-anchor: middle; }
+.diagram text.b { fill: var(--ink); font-weight: 600; font-size: 15px; }
+.diagram .pulse { fill: var(--acc); }
+.on .diagram .pulse { animation: travel 2.4s cubic-bezier(.45,0,.25,1) infinite; animation-delay: var(--pd, 0s); }
+@keyframes travel {
+  0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+.on .diagram .node { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both; animation-delay: var(--d, 0ms); transform-box: fill-box; transform-origin: center; }
 
-  /* Sicherheit */
-  .badge { display: inline-flex; align-items: center; gap: .5em; font-size: clamp(11px, .95vw, 15px); padding: .35em .9em;
-    border-radius: 999px; background: rgba(182,243,106,.1); color: var(--lime); border: 1px solid rgba(182,243,106,.3); margin-bottom: 3vh; }
-  .stat { font-size: clamp(36px, 5vw, 86px); font-weight: 800; letter-spacing: -.04em; line-height: 1; }
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 1.4vh 1.6vw; align-items: baseline; }
-  .kv dt { font-weight: 650; font-size: clamp(14px, 1.3vw, 22px); }
-  .kv dd { color: var(--muted); font-size: clamp(13px, 1.15vw, 19px); }
-  .sc { height: 66vh; }
-  .sc img { object-position: top; }
-  .pan img { animation: pan 22s ease-in-out infinite alternate; height: auto; object-fit: initial; }
-  @keyframes pan { from { transform: translateY(0); } to { transform: translateY(calc(-100% + 66vh)); } }
+/* ---------- 4 Funktionen ---------- */
+.feats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4.5vh 2.6vw; }
+.feat { padding-top: 2.4vh; }
+.feat .ic { margin-bottom: 1.6vh; }
+.feat .n { font: 500 clamp(11px, .85vw, 13px) var(--mono); color: var(--mut); float: right; }
 
-  /* Danke */
-  .end { align-items: center; text-align: center; }
-  .end h1 { font-size: clamp(56px, 11vw, 190px); }
-  .ring { position: absolute; width: 70vmin; height: 70vmin; border-radius: 50%; left: 50%; top: 50%; translate: -50% -50%;
-    border: 1px solid rgba(255,255,255,.08); animation: spin 40s linear infinite; z-index: -1; }
-  .ring::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; top: -7px; left: 50%;
-    background: var(--pink); box-shadow: 0 0 24px var(--pink); }
-  .ring.r2 { width: 92vmin; height: 92vmin; animation-duration: 60s; animation-direction: reverse; }
-  .ring.r2::after { background: var(--cyan); box-shadow: 0 0 24px var(--cyan); }
-  @keyframes spin { to { rotate: 360deg; } }
+/* ---------- 5 Ablauf ---------- */
+.headrow { display: flex; align-items: flex-end; gap: 2vw; margin-bottom: 7vh; }
+.headrow h2 { margin: 0; }
+.bigic { width: clamp(52px, 5vw, 88px); height: clamp(52px, 5vw, 88px); color: var(--acc); stroke-width: 1.3; }
+.flow { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 2vw; }
+.track { position: absolute; left: 0; right: 0; top: clamp(15px, 1.4vw, 24px); height: 2px; background: var(--panel-line); }
+.track i { position: absolute; inset: 0; background: var(--acc); transform-origin: left; }
+.on .track i { animation: hlGrow 2s cubic-bezier(.55,0,.25,1) both .45s; }
+.step .dot { position: relative; width: clamp(32px, 2.8vw, 50px); height: clamp(32px, 2.8vw, 50px); border-radius: 50%; background: var(--acc);
+  color: #fff; display: grid; place-items: center; font-weight: 700; font-size: clamp(14px, 1.2vw, 20px); margin-bottom: 3.4vh; }
+.on .step .dot { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both; animation-delay: var(--d); }
+.step h3 { font-size: clamp(20px, 2vw, 34px); letter-spacing: -.03em; margin-bottom: .8vh; }
 
-  /* ---------- UI ---------- */
-  .progress { position: fixed; left: 0; top: 0; height: 3px; background: var(--grad); z-index: 5; width: 0;
-    transition: width .8s var(--ease); box-shadow: 0 0 16px rgba(255,46,147,.7); }
-  .hud { position: fixed; z-index: 5; bottom: 3.2vh; left: 7vw; right: 7vw; display: flex; justify-content: space-between; align-items: center;
-    font-size: clamp(11px, .9vw, 14px); color: var(--muted); pointer-events: none; }
-  .hud .brand { display: flex; align-items: center; gap: .8em; letter-spacing: .2em; text-transform: uppercase; }
-  .hud .brand img { height: 1.6em; opacity: .7; }
-  .counter { font-variant-numeric: tabular-nums; letter-spacing: .12em; pointer-events: auto; display: flex; align-items: center; gap: 1em; }
-  .counter b { color: var(--ink); font-weight: 600; }
-  .nav { background: rgba(255,255,255,.06); border: 1px solid var(--line); color: var(--ink); width: 34px; height: 34px; border-radius: 50%;
-    cursor: pointer; font-size: 15px; transition: background .3s; }
-  .nav:hover { background: rgba(255,255,255,.16); }
-  .dots { position: fixed; right: 2vw; top: 50%; translate: 0 -50%; z-index: 5; display: flex; flex-direction: column; gap: 9px; }
-  .dots button { width: 7px; height: 7px; border-radius: 99px; border: 0; background: rgba(255,255,255,.22); cursor: pointer;
-    transition: height .5s var(--ease), background .4s; }
-  .dots button.on { height: 26px; background: var(--grad); }
-  .hint { position: fixed; z-index: 5; left: 50%; bottom: 3.2vh; translate: -50% 0; font-size: 12px; color: var(--muted);
-    opacity: .8; transition: opacity 1s; pointer-events: none; }
-  .hint.gone { opacity: 0; }
+/* ---------- 6/7 Screenshots ---------- */
+.shot { position: relative; border-radius: 1.2vw; overflow: hidden; background: #111; }
+.shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.cap { position: absolute; left: 12px; bottom: 12px; font-size: clamp(11px, .85vw, 14px); font-weight: 600;
+  background: #000; color: var(--ink); padding: .4em .85em; border-radius: 999px; }
+.g-wall { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 1vw; height: 64vh; }
+.g-wall .main { grid-row: span 2; }
+.mixed { display: grid; grid-template-columns: auto 1fr; gap: 3vw; align-items: center; }
+.phones { display: flex; gap: 1.1vw; align-items: flex-end; }
+.phones .shot { height: 54vh; aspect-ratio: 9/19; border-radius: 2.4vh; border: 1px solid #2c2c2e; }
+.phones .shot:nth-child(2n) { margin-bottom: 4vh; }
 
-  @media (max-width: 820px) {
-    .split, .c3, .c4 { grid-template-columns: 1fr 1fr; }
-    .split { gap: 3vh; }
-    .mixed { flex-direction: column; } .phones .shot { height: 34vh; }
-    .flow { grid-template-columns: 1fr 1fr; row-gap: 4vh; }
-    .flow::before { display: none; }
-    .dots { display: none; }
-    .slide { padding: 6vh 6vw 11vh; overflow-y: auto; justify-content: flex-start; }
-  }
-  /* ?static: ohne Einblend-Animationen (Drucken, Vorschau) */
-  .static .r, .static .slide.active .r { animation: none !important; opacity: 1; transform: none; filter: none; }
-  .static .slide { transition: none !important; }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .2s !important; }
-  }
+/* ---------- 8 Technik ---------- */
+.specs { display: grid; grid-template-columns: minmax(130px, .38fr) 1fr; }
+.specs > * { padding: 1.9vh 0; }
+.specs dt { color: var(--mut); font-size: clamp(13px, 1.05vw, 17px); }
+.specs dd { font-size: clamp(15px, 1.3vw, 22px); line-height: 1.35; letter-spacing: -.01em; }
+.ports { display: flex; gap: 2.6vw; margin-top: 1.2vh; flex-wrap: wrap; }
+.ports b { display: block; font: 600 clamp(28px, 3.2vw, 56px)/1 var(--font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ports span { font-size: clamp(12px, .95vw, 15px); color: var(--mut); }
+
+/* ---------- 9 Kapitel ---------- */
+.chapter { align-items: flex-start; }
+.chapter h1 { font-size: clamp(64px, 13vw, 250px); }
+.chapter .three { display: flex; gap: 3vw; margin-top: 6vh; font-size: clamp(16px, 1.5vw, 26px); color: var(--mut); flex-wrap: wrap; }
+.chapter .three b { color: var(--ink); font-weight: 600; }
+
+/* ---------- 10 Face ID ---------- */
+.fid-stage { position: relative; display: grid; place-items: center; height: 74vh; perspective: 1400px; cursor: pointer; }
+.floor { position: absolute; bottom: 2vh; width: 46%; height: 5vh; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(47,125,255,.28), transparent); transition: transform var(--sp-bounce-d) var(--sp-bounce), opacity .6s; opacity: .5; }
+.s-tilt .floor { transform: translateX(-8%) scaleX(1.25); opacity: .9; }
+.phone-shake { will-change: transform; }
+.phone { position: relative; height: 64vh; aspect-ratio: 9/19; border-radius: 5vh; padding: 1.05vh; background: #1c1c1e;
+  border: 1px solid #3a3a3c; transform: rotateY(0) rotateX(0) rotateZ(0); will-change: transform;
+  transition: transform var(--sp-bounce-d) var(--sp-bounce); }
+.s-tilt .phone { transform: rotateY(-26deg) rotateX(9deg) rotateZ(-4deg) translateX(-4%); }
+.screen { position: relative; height: 100%; border-radius: 4vh; background: #050506; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(125deg, rgba(255,255,255,.07), transparent 38%); }
+.island { width: 30%; height: 3.2vh; border-radius: 99px; background: #000; margin-top: 1.4vh; border: 1px solid #141416; }
+.scr-title { margin-top: 3.4vh; font-size: clamp(11px, 1.6vh, 16px); color: var(--mut); font-weight: 500; }
+.scr-title b { display: block; color: var(--ink); font-size: clamp(14px, 2.3vh, 22px); letter-spacing: -.02em; margin-top: .3vh; text-align: center; }
+.facebox { position: absolute; left: 50%; top: 46%; width: 44%; aspect-ratio: 1; translate: -50% -50%; }
+.face { position: absolute; inset: 0; opacity: 0; transform: scale(.86); transition: opacity .35s ease, transform var(--sp-soft-d) var(--sp-soft); }
+.s-scan .face { opacity: 1; transform: none; }
+.s-tilt .face { opacity: 0; transform: scale(.6); }
+.glyph { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round;
+  transition: opacity .25s ease, transform .45s var(--sp-soft); }
+.s-ok .glyph { opacity: 0; transform: scale(.7); }
+.scanwin { position: absolute; inset: 6%; overflow: hidden; border-radius: 14%; }
+.scanline { position: absolute; left: 0; right: 0; top: 0; height: 34%; opacity: 0;
+  background: linear-gradient(to bottom, transparent, rgba(47,125,255,.55) 70%, #7fb0ff 100%); }
+.s-scan .scanline { opacity: 1; animation: scan 1.05s cubic-bezier(.45,0,.55,1) infinite alternate; }
+.s-ok .scanline { opacity: 0; animation: none; transition: opacity .2s; }
+@keyframes scan { from { transform: translate3d(0, -40%, 0); } to { transform: translate3d(0, 250%, 0); } }
+.ring { position: absolute; inset: -22%; width: 144%; height: 144%; overflow: visible; }
+.ring circle { fill: none; stroke-width: 3.2; }
+.ring .trk { stroke: #1c1c1e; }
+.ring .rp { stroke: var(--acc); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100;
+  transition: stroke-dashoffset 1.35s cubic-bezier(.5,0,.2,1) .15s; }
+.s-scan .ring .rp { stroke-dashoffset: 0; }
+.s-ok .ring { animation: okPulse .5s var(--sp-bounce) both; }
+@keyframes okPulse { 40% { transform: scale(1.06); } }
+.check { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--acc); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.check path { stroke-dasharray: 1 1; stroke-dashoffset: 1; transition: stroke-dashoffset .42s cubic-bezier(.6,0,.2,1) .05s; }
+.s-ok .check path { stroke-dashoffset: 0; }
+.lockwrap { position: absolute; inset: 8%; opacity: 0; transform: scale(.5) translate3d(0, 20%, 0);
+  transition: opacity .3s ease, transform var(--sp-bounce-d) var(--sp-bounce); }
+.s-tilt .lockwrap { opacity: 1; transform: none; transition-delay: .12s; }
+.lock { width: 100%; height: 100%; overflow: visible; }
+.fid .shackle { transform: translateY(-12px); transition: transform var(--sp-snap-d) var(--sp-snap); }
+.fid.s-lock .shackle { transform: none; }
+.lockbody { transform-box: fill-box; transform-origin: center; }
+.s-click .lockbody { animation: clk .32s cubic-bezier(.3,0,.3,1); }
+@keyframes clk { 35% { transform: scale(.9, .86); } 70% { transform: scale(1.03); } }
+.ripple { position: absolute; left: 50%; top: 58%; width: 120%; aspect-ratio: 1; margin: -60% 0 0 -60%; border-radius: 50%;
+  border: 2px solid var(--acc); opacity: 0; pointer-events: none; }
+.s-click .ripple { animation: rip .8s cubic-bezier(.2,.7,.3,1) both; }
+.s-click .ripple.r2 { animation-delay: .12s; }
+@keyframes rip { from { opacity: .9; transform: scale(.45); } to { opacity: 0; transform: scale(1.6); } }
+.s-click .phone-shake { animation: shake .34s cubic-bezier(.3,0,.3,1); }
+@keyframes shake { 20% { transform: translate3d(-5px,0,0); } 45% { transform: translate3d(4px,0,0); } 70% { transform: translate3d(-2px,0,0); } }
+.lbl { position: absolute; left: 0; right: 0; bottom: 12%; height: 3em; text-align: center; font-size: clamp(13px, 2vh, 19px); font-weight: 600; }
+.lbl span { position: absolute; left: 0; right: 0; opacity: 0; transform: translate3d(0, 8px, 0); transition: opacity .3s ease, transform .5s var(--sp-soft); }
+.fid.s-scan .l1 { opacity: 1; transform: none; }
+.fid.s-ok .l1 { opacity: 0; transform: translate3d(0,-8px,0); }
+.fid.s-ok .l2 { opacity: 1; transform: none; color: var(--acc); }
+.fid.s-lock .l2 { opacity: 0; transform: translate3d(0,-8px,0); }
+.fid.s-lock .l3 { opacity: 1; transform: none; }
+.replay { position: absolute; bottom: 0; font-size: 12px; color: var(--dim); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.4vw; margin-top: 4vh; }
+.facts > div { padding: 1.8vh 0; display: flex; gap: .9em; }
+.facts .ic { width: 22px; height: 22px; color: var(--acc); margin-top: .15em; }
+
+/* ---------- 11 Daten & Server ---------- */
+.lock-hero { width: clamp(56px, 5vw, 92px); height: auto; overflow: visible; }
+.hero-spec { display: flex; align-items: baseline; gap: 2vw; flex-wrap: wrap; margin: 1vh 0 5vh; }
+.hero-spec b { font-size: clamp(40px, 6.4vw, 118px); font-weight: 700; letter-spacing: -.05em; line-height: 1; }
+.hero-spec span { max-width: 34ch; color: var(--mut); font-size: clamp(14px, 1.2vw, 20px); line-height: 1.4; }
+.grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2vw; }
+.grid5 > div { padding-top: 2.2vh; }
+.grid5 .ic { color: var(--acc); margin-bottom: 1.4vh; }
+
+/* ---------- 12 Dashboard ---------- */
+.dash-slide h2 { font-size: clamp(30px, 3.6vw, 64px); margin-bottom: 3vh; }
+.dash { position: relative; display: grid; grid-template-columns: repeat(12, 1fr); gap: clamp(8px, .9vw, 16px); }
+.pnl { background: var(--panel); border: 1px solid var(--panel-line); border-radius: clamp(12px, 1.1vw, 20px); padding: clamp(12px, 1.3vw, 24px); min-width: 0; }
+.pnl h4 { font-size: clamp(11px, .85vw, 14px); font-weight: 600; color: var(--mut); letter-spacing: .01em; margin-bottom: 1.6vh; display: flex; justify-content: space-between; gap: 1em; }
+.dhead { grid-column: span 12; display: flex; align-items: center; justify-content: space-between; gap: 2vw; padding-block: clamp(10px, 1vw, 18px); }
+.dhead .ttl { display: flex; align-items: center; gap: .8em; font-weight: 650; font-size: clamp(15px, 1.3vw, 22px); letter-spacing: -.02em; }
+.dhead .ttl .ic { color: var(--acc); }
+.dhead .ttl small { display: block; font-size: .62em; color: var(--mut); font-weight: 500; letter-spacing: 0; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.pill { display: inline-flex; align-items: center; gap: .5em; font-size: clamp(10px, .8vw, 13px); font-weight: 600; padding: .45em .9em; border-radius: 999px;
+  background: #16161a; color: var(--ink); border: 1px solid #26262b; white-space: nowrap; }
+.pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+.pill.live i { background: #fff; }
+.on .pill.live i { animation: blink 1.6s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.pill.acc { background: var(--acc); border-color: var(--acc); color: #fff; }
+.pill.acc i { background: #fff; }
+.kpi { grid-column: span 3; }
+.kpi .num { font-size: clamp(34px, 4vw, 72px); font-weight: 700; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: .12em; }
+.kpi .num small { font-size: .34em; font-weight: 600; color: var(--mut); letter-spacing: -.01em; }
+.kpi .sub { font-size: clamp(11px, .85vw, 14px); color: var(--mut); margin-top: 1vh; }
+.kpi .zero { color: var(--acc); display: inline-block; }
+.on .kpi .zero { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both; animation-delay: .9s; }
+.layers { grid-column: span 5; }
+.lay { display: grid; grid-template-columns: minmax(0, 1.1fr) 1fr auto; align-items: center; gap: 1vw; padding: 1.05vh 0; font-size: clamp(12px, .95vw, 15px); }
+.bar { height: 6px; border-radius: 6px; background: #1b1b20; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--acc); border-radius: inherit; transform-origin: left; }
+.on .bar i { animation: hlGrow 1.2s cubic-bezier(.6,0,.2,1) both; animation-delay: var(--d); }
+.on .lay .pill { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both; animation-delay: calc(var(--d) + 1s); }
+.chain { grid-column: span 4; display: flex; flex-direction: column; }
+.blocks { display: flex; align-items: center; margin: .6vh 0 2vh; }
+.blk { flex: none; width: clamp(34px, 3.4vw, 62px); aspect-ratio: 1; border-radius: 10px; border: 1.5px solid var(--ink);
+  display: grid; place-items: center; font: 600 clamp(9px, .7vw, 12px) var(--mono); color: var(--mut); }
+.blk.last { background: var(--acc); border-color: var(--acc); color: #fff; }
+.link { flex: 1; height: 1.5px; background: var(--ink); transform-origin: left; min-width: 6px; }
+.on .blk { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both; animation-delay: var(--d); }
+.on .link { animation: hlGrow .4s ease-out both; animation-delay: var(--d); }
+.hashes { font: 500 clamp(10px, .78vw, 13px)/1.7 var(--mono); color: var(--mut); }
+.hashes b { color: var(--ink); font-weight: 500; }
+.sync { margin-top: auto; display: flex; align-items: center; gap: .7em; font-size: clamp(11px, .9vw, 14px); color: var(--mut); padding-top: 1.6vh; border-top: 1px solid var(--panel-line); }
+.sync .ic { width: 20px; height: 20px; color: var(--acc); }
+.never { grid-column: span 3; }
+.red { display: flex; justify-content: space-between; align-items: center; gap: .8em; padding: .95vh 0; font-size: clamp(12px, .95vw, 15px); }
+.red s { flex: 1; height: 8px; border-radius: 3px; background: #222228; text-decoration: none; max-width: 40%; transform-origin: right; }
+.on .red s { animation: hlGrow .7s var(--expo) both; animation-delay: var(--d); }
+.note { position: absolute; right: 0; bottom: -4.2vh; font-size: 11px; color: var(--dim); }
+.toast { position: absolute; right: 1.2%; bottom: 2.4%; z-index: 2; display: flex; gap: .8em; align-items: center; background: #f5f5f7; color: #000;
+  border-radius: 16px; padding: .85em 1.1em; font-size: clamp(11px, .9vw, 14px); max-width: 30ch; line-height: 1.3; }
+.toast .ic { color: var(--acc); width: 24px; height: 24px; stroke-width: 2; }
+.toast b { display: block; }
+.on .toast { animation: toastIn var(--sp-bounce-d) var(--sp-bounce) both 2.9s; }
+@keyframes toastIn { from { opacity: 0; transform: translate3d(0, -26px, 0) scale(.9); } }
+
+/* ---------- 13 Datenschutz ---------- */
+.consent { width: min(100%, 420px); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 26px; padding: 18px; }
+.consent .ph { aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; margin-bottom: 18px; }
+.consent .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.trow { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-size: clamp(14px, 1.15vw, 18px); font-weight: 600; }
+.tg { position: relative; width: 56px; height: 32px; border-radius: 99px; background: #2c2c2e; flex: none; overflow: hidden; }
+.tg::before { content: ""; position: absolute; inset: 0; background: var(--acc); border-radius: inherit; }
+.tg::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transform: translate3d(24px, 0, 0); }
+.on .tg::before { animation: fxFade .3s ease both 1.5s; }
+.on .tg::after { animation: knob var(--sp-bounce-d) var(--sp-bounce) both 1.5s; }
+@keyframes knob { from { transform: none; } }
+.consent .t2 { font-size: 12px; color: var(--mut); margin-top: 10px; }
+.list6 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.4vw; }
+.list6 > div { padding: 2vh 0; }
+.list6 h3 { display: flex; align-items: center; gap: .55em; }
+.list6 .ic { width: 22px; height: 22px; color: var(--acc); }
+
+/* ---------- 14 Ausblick ---------- */
+.road > div { display: grid; grid-template-columns: 4vw 1fr; gap: 1.2vw; padding: 2.4vh 0; align-items: baseline; }
+.road .k { font: 500 clamp(12px, .95vw, 15px) var(--mono); color: var(--acc); }
+
+/* ---------- 15 Danke ---------- */
+.end { align-items: center; text-align: center; }
+.end h1 { font-size: clamp(80px, 16vw, 300px); }
+.end .lead { margin: 4vh auto 0; }
+.end img { height: clamp(22px, 2.4vw, 40px); margin: 7vh auto 0; opacity: .9; }
+
+/* ---------- HUD ---------- */
+.prog { position: fixed; left: 0; right: 0; top: 0; height: 2px; background: var(--acc); transform-origin: left; transform: scaleX(0);
+  transition: transform .7s var(--sp-soft); z-index: 10; }
+.hud { position: fixed; z-index: 10; bottom: 3.4vh; left: 7vw; right: 7vw; display: flex; justify-content: space-between; align-items: center;
+  font-size: clamp(11px, .85vw, 13px); color: var(--mut); pointer-events: none; }
+.hud .brand { display: flex; align-items: center; gap: .9em; }
+.hud .brand img { height: 1.5em; opacity: .55; }
+.counter { display: flex; align-items: center; gap: 1em; font-variant-numeric: tabular-nums; pointer-events: auto; }
+.counter b { color: var(--ink); font-weight: 600; }
+.nav { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; display: grid; place-items: center; }
+.nav:hover { background: #1c1c1e; }
+.nav svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hint { position: fixed; z-index: 10; left: 50%; bottom: 3.4vh; translate: -50% 0; font-size: 12px; color: var(--dim); transition: opacity 1s; pointer-events: none; }
+.hint.gone { opacity: 0; }
+.wipe { position: fixed; inset: 0; z-index: 20; background: var(--acc); transform: translate3d(101%, 0, 0); pointer-events: none; }
+
+/* ---------- klein / Touch ---------- */
+@media (max-width: 860px) {
+  .slide { padding: 6vh 6vw 12vh; overflow-y: auto; justify-content: flex-start; contain: paint; }
+  .title, .split, .mixed { grid-template-columns: 1fr; gap: 4vh; }
+  .mosaic { height: 36vh; }
+  .trio, .grid5, .facts, .list6 { grid-template-columns: 1fr 1fr; }
+  .feats { grid-template-columns: 1fr 1fr; }
+  .flow { grid-template-columns: 1fr 1fr; row-gap: 4vh; } .track { display: none; }
+  .g-wall { height: auto; grid-template-columns: 1fr 1fr; grid-template-rows: none; } .g-wall .shot { aspect-ratio: 16/9; } .g-wall .main { grid-column: span 2; grid-row: auto; }
+  .phones .shot { height: 30vh; }
+  .fid-stage { height: 56vh; } .phone { height: 50vh; }
+  .dash > * { grid-column: span 12 !important; } .kpi { grid-column: span 6 !important; }
+  .toast { position: relative; top: 0; right: 0; grid-column: span 12; }
+  .hint { display: none; }
+}
+
+/* ?static und reduzierte Bewegung: alles sofort im Endzustand */
+.static *, .static *::before, .static *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .slide.cur { transition: opacity .25s ease !important; }
+}
 </style>
 </head>
 <body>
 
-<div class="bg" aria-hidden="true">
-  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
-  <div class="grid"></div>
-  <div class="tiles" id="tiles"></div>
-  <div class="noise"></div>
-</div>
+<!-- ======= eigene SVG-Icons ======= -->
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-wall" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M9 20.5h6M12 16.5v4"/><rect x="5.5" y="7" width="4" height="3" rx=".6"/><rect x="11" y="9" width="4.5" height="4.5" rx=".6"/><rect x="16.5" y="6.5" width="2.5" height="2.5" rx=".5"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3.5 8.5A1.5 1.5 0 0 1 5 7h2.2l1.6-2.2h6.4L16.8 7H19a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.2s6.5 7 6.5 11.3a6.5 6.5 0 0 1-13 0C5.5 10.2 12 3.2 12 3.2z"/><path d="M9 14.8a3 3 0 0 0 3 3"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4A1.5 1.5 0 0 1 4 14.5z"/><path d="M10 8.6a2.1 2.1 0 1 1 2.9 1.9c-.6.3-.9.7-.9 1.3M12 13.6v.01"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+  <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.8"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2"/></symbol>
+  <symbol id="i-disc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M12 6a6 6 0 0 1 6 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M5.6 5.6l2.5 2.5M15.9 15.9l2.5 2.5M5.6 18.4l2.5-2.5M15.9 8.1l2.5-2.5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.5a5 5 0 0 1 6.8 0M12 19v.01"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 4v7M5 15v5M12 4v1.5M12 9.5V20M19 4v9M19 17v3"/><circle cx="5" cy="13" r="2"/><circle cx="12" cy="7.5" r="2"/><circle cx="19" cy="15" r="2"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16.5 6.5L19 9M14 9l2 2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5V17"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5M12 3.5C9.5 6.1 8.4 8.9 8.4 12s1.1 5.9 3.6 8.5"/></symbol>
+  <symbol id="i-brick" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 9.7h18M3 14.3h18M9 5v4.7M15 5v4.7M6 9.7v4.6M12 9.7v4.6M18 9.7v4.6M9 14.3V19M15 14.3V19"/></symbol>
+  <symbol id="i-filecheck" viewBox="0 0 24 24"><path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8zM14 3.5V8h4.5"/><path d="M9 14l2 2 4-4.2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+  <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.3 18a1.7 1.7 0 0 0 1.5 2.5h10.4a1.7 1.7 0 0 0 1.5-2.5l-5.2-9.3V3.5M7.8 14.5h8.4"/></symbol>
+  <symbol id="i-checkbox" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.3l2.8 2.8L16.2 9.5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-dloff" viewBox="0 0 24 24"><path d="M12 4v9M8 9.5l4 4 4-4M5 19.5h14M4 4l16 16"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15M9.5 6.5v-2h5v2M6.5 6.5l.9 12.6a1.5 1.5 0 0 0 1.5 1.4h6.2a1.5 1.5 0 0 0 1.5-1.4l.9-12.6M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM10 20.5V15h4v5.5"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="5" width="8.5" height="6.5" rx="1"/><rect x="12.5" y="5" width="8.5" height="6.5" rx="1"/><rect x="3" y="12.5" width="8.5" height="6.5" rx="1"/><rect x="12.5" y="12.5" width="8.5" height="6.5" rx="1"/></symbol>
+  <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6 3.8 3.8 0 0 1-.3 7.4z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.6A10 10 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.8M6.6 6.6C4 8.3 2.5 12 2.5 12S6 18.5 12 18.5a9.5 9.5 0 0 0 4.3-1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19.5a6 6 0 0 1 12 0M15.5 5.6a3.2 3.2 0 0 1 0 6M17.5 14a6 6 0 0 1 3.5 5.5"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></symbol>
+  <symbol id="i-codes" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h3M13 9h3M8 12h3M13 12h3M8 15h3M13 15h3"/></symbol>
+  <symbol id="i-devplus" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M12 9v6M9 12h6"/></symbol>
+  <symbol id="i-stepup" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M12 15V9M9.5 11.5L12 9l2.5 2.5"/></symbol>
+</svg>
 
-<div class="progress" id="progress"></div>
+<div class="prog" id="prog"></div>
 
 <main class="deck" id="deck">
 
   <!-- 1 Titel -->
-  <section class="slide title" data-hue="0">
-    <img class="logo r" src="img/tecspace-lok-weiss.svg" alt="tecspaze">
-    <div class="eyebrow r">Projektpräsentation</div>
-    <h1 class="r"><span class="grad">Wall of</span><br>Content</h1>
-    <p class="lead sub r">Ein großer Bildschirm voller schwebender Bilder und Videos – gefüllt von den Gästen selbst.</p>
-    <div class="chips">
-      <span class="chip r"><i>●</i>Wall</span>
-      <span class="chip r"><i>●</i>Fotostation</span>
-      <span class="chip r"><i>●</i>Color Hunt &amp; Quiz</span>
-      <span class="chip r"><i>●</i>Besucher-App</span>
-      <span class="chip r"><i>●</i>Admin-Panel</span>
+  <section class="slide title" data-sec="intro">
+    <div>
+      <img class="logo fx fade" src="img/tecspace-lok-weiss.svg" alt="tecspaze">
+      <div class="eyebrow fx">Projektpräsentation</div>
+      <h1 data-split>Wall of<br>Content<span class="acc">.</span></h1>
+      <p class="lead fx">Ein großer Bildschirm voller schwebender Bilder und Videos – <b>gefüllt von den Gästen selbst.</b></p>
+      <div class="tags fx"><span>Wall</span><span>Fotostation</span><span>Color Hunt &amp; Quiz</span><span>Besucher-App</span><span>Admin-Panel</span></div>
+    </div>
+    <div class="mosaic">
+      <figure class="tall fx pop" style="--d:420ms"><img src="img/station-rahmen.jpg" alt="Fotostation: Rahmen wählen" decoding="async"></figure>
+      <figure class="fx pop" style="--d:300ms"><img src="img/wall-schweben.jpg" alt="Wall mit schwebenden Kacheln" decoding="async"></figure>
+      <figure class="tall fx pop" style="--d:540ms"><img src="img/hunt-farbe.jpg" alt="Color Hunt" decoding="async"></figure>
+      <figure class="fx pop" style="--d:380ms"><img src="img/quiz-frage.jpg" alt="Quiz-Frage" decoding="async"></figure>
     </div>
   </section>
 
-  <!-- 2 Problem / Idee -->
-  <section class="slide" data-hue="1">
-    <div class="eyebrow r">Problem &amp; Idee</div>
-    <div class="split">
-      <div class="stack">
-        <p class="big r">Auf Events entstehen hunderte Momente – <span class="dim">und landen ungesehen auf den Handys der Gäste.</span></p>
-      </div>
-      <div class="cards">
-        <div class="card r left"><h3>💡 Die Idee</h3><p>Ein Bildschirm vor Ort, auf dem Fotos, Videos und Mitmach-Aktionen live zusammenlaufen.</p></div>
-        <div class="card r left"><h3>📶 Lokal statt Cloud</h3><p>Ein Laptop als Server, alle Geräte im selben WLAN – keine App-Installation für Gäste.</p></div>
-        <div class="card r left"><h3>🎛️ Volle Kontrolle</h3><p>Das Team steuert alles live über ein Admin-Panel.</p></div>
-      </div>
+  <!-- 2 Problem & Idee -->
+  <section class="slide" data-sec="intro">
+    <div class="eyebrow fx">Problem &amp; Idee</div>
+    <p class="statement" data-split>Auf Events entstehen hunderte Momente – <span class="gone">und landen ungesehen auf den Handys der Gäste.</span></p>
+    <div class="trio">
+      <div class="hl fx"><svg class="ic"><use href="#i-spark"/></svg><h3>Die Idee</h3><p class="t">Ein Bildschirm vor Ort, auf dem Fotos, Videos und Mitmach-Aktionen live zusammenlaufen.</p></div>
+      <div class="hl fx"><svg class="ic"><use href="#i-wifi"/></svg><h3>Lokal statt Cloud</h3><p class="t">Ein Laptop als Server, alle Geräte im selben WLAN – keine App-Installation für Gäste.</p></div>
+      <div class="hl fx"><svg class="ic"><use href="#i-sliders"/></svg><h3>Volle Kontrolle</h3><p class="t">Das Team steuert alles live über ein Admin-Panel.</p></div>
     </div>
   </section>
 
   <!-- 3 Was ist Wall of Content -->
-  <section class="slide" data-hue="2">
-    <div class="eyebrow r">Was ist Wall of Content?</div>
+  <section class="slide" data-sec="intro">
     <div class="split">
-      <div class="stack">
-        <h2 class="r">Ein Server. <span class="grad">Viele Bildschirme.</span></h2>
+      <div>
+        <div class="eyebrow fx">Was ist Wall of Content?</div>
+        <h2 data-split>Ein Server.<br><span class="acc">Viele Bildschirme.</span></h2>
         <dl class="kv">
-          <dt class="r">🖥️ Wall</dt><dd class="r">großer (Touch-)Bildschirm, Kacheln schweben, Tipp spielt ab</dd>
-          <dt class="r">📸 Fotostation</dt><dd class="r">iPad oder Handy: Rahmen wählen, Foto, QR-Code</dd>
-          <dt class="r">📱 Gäste</dt><dd class="r">scannen QR-Codes – Color Hunt, Quiz, Besucher-App</dd>
-          <dt class="r">🛠️ Admin</dt><dd class="r">Laptop steuert Inhalte, Show und Sicherheit</dd>
+          <dt class="hl fx"><svg class="ic"><use href="#i-wall"/></svg>Wall</dt><dd class="hl fx">großer (Touch-)Bildschirm, Kacheln schweben, Tipp spielt ab</dd>
+          <dt class="hl fx"><svg class="ic"><use href="#i-cam"/></svg>Fotostation</dt><dd class="hl fx">iPad oder Handy: Rahmen wählen, Foto, QR-Code</dd>
+          <dt class="hl fx"><svg class="ic"><use href="#i-phone"/></svg>Gäste</dt><dd class="hl fx">scannen QR-Codes – Color Hunt, Quiz, Besucher-App</dd>
+          <dt class="hl fx"><svg class="ic"><use href="#i-laptop"/></svg>Admin</dt><dd class="hl fx">Laptop steuert Inhalte, Show und Sicherheit</dd>
         </dl>
       </div>
-      <figure class="shot diagram r pop float-a" style="aspect-ratio:16/9">
-        <img src="img/grundstruktur.png" alt="Grundstruktur: Admin-Laptop, Touch-Fernseher und iPads am Tisch">
-        <figcaption style="color:var(--ink)">Grundstruktur des Aufbaus</figcaption>
-      </figure>
+      <!-- Aufbau als Illustration: Admin-Laptop = Server, verbunden mit Wall, Fotostation und Gästen -->
+      <svg class="diagram" viewBox="0 0 600 440" role="img" aria-label="Aufbau: Laptop als Server im WLAN, verbunden mit Wall, Fotostation und Gäste-Handys">
+        <g class="wires">
+          <line class="wire" x1="300" y1="330" x2="300" y2="165"/>
+          <line class="wire" x1="300" y1="330" x2="95" y2="250"/>
+          <line class="wire" x1="300" y1="330" x2="505" y2="250"/>
+        </g>
+        <!-- Wall -->
+        <g class="node" style="--d:500ms">
+          <rect class="dev" x="170" y="30" width="260" height="140" rx="10"/>
+          <rect x="190" y="50" width="62" height="44" rx="5" fill="#2f7dff"/>
+          <rect x="262" y="66" width="48" height="70" rx="5" fill="#2c2c2e"/>
+          <rect x="320" y="46" width="90" height="56" rx="5" fill="#3a3a3c"/>
+          <rect x="196" y="104" width="54" height="46" rx="5" fill="#3a3a3c"/>
+          <rect x="320" y="112" width="44" height="38" rx="5" fill="#2c2c2e"/>
+          <path class="dev" d="M280 170v18M250 188h100"/>
+          <text class="b" x="300" y="16">Wall</text>
+        </g>
+        <!-- Fotostation (iPad) -->
+        <g class="node" style="--d:650ms">
+          <rect class="dev" x="40" y="200" width="110" height="80" rx="9"/>
+          <circle cx="95" cy="240" r="15" fill="none" stroke="#2f7dff" stroke-width="2"/>
+          <text class="b" x="95" y="306">Fotostation</text>
+          <text x="95" y="324">iPad / Handy</text>
+        </g>
+        <!-- Gäste (Handys) -->
+        <g class="node" style="--d:800ms">
+          <rect class="dev" x="468" y="200" width="36" height="66" rx="7"/>
+          <rect class="dev" x="514" y="214" width="36" height="66" rx="7"/>
+          <path d="M478 224h16v16h-16z M482 228h4v4h-4z" fill="none" stroke="#2f7dff" stroke-width="2"/>
+          <text class="b" x="510" y="306">Gäste</text>
+          <text x="510" y="324">per QR-Code</text>
+        </g>
+        <!-- Admin-Laptop = Server -->
+        <g class="node" style="--d:350ms">
+          <rect class="dev" x="240" y="300" width="120" height="76" rx="7"/>
+          <path class="dev" d="M220 388h160"/>
+          <circle cx="300" cy="338" r="9" fill="#2f7dff"/>
+          <text class="b" x="300" y="414">Admin-Laptop</text>
+          <text x="300" y="432">Server im lokalen WLAN</text>
+        </g>
+        <!-- Datenpakete: nur transform/opacity -->
+        <circle class="pulse" cx="300" cy="330" r="5" style="--dx:0px;--dy:-160px;--pd:1.1s"/>
+        <circle class="pulse" cx="95" cy="250" r="5" style="--dx:205px;--dy:80px;--pd:1.5s"/>
+        <circle class="pulse" cx="505" cy="250" r="5" style="--dx:-205px;--dy:80px;--pd:1.9s"/>
+      </svg>
     </div>
   </section>
 
   <!-- 4 Funktionen -->
-  <section class="slide" data-hue="3">
-    <div class="eyebrow r">Funktionen</div>
-    <h2 class="r">Mehr als eine <span class="grad">Diashow</span></h2>
-    <div class="cards c4">
-      <div class="card r pop"><div class="ic">🌊</div><h3>Wall-Layouts</h3><p>Schwebende Kacheln, Bühne oder Mosaik</p></div>
-      <div class="card r pop"><div class="ic">📸</div><h3>Fotostation</h3><p>Rahmen, Countdown, Download per QR</p></div>
-      <div class="card r pop"><div class="ic">🎨</div><h3>Color Hunt</h3><p>5 Fotos in deiner Farbe – Sieger auf der Wall</p></div>
-      <div class="card r pop"><div class="ic">🧠</div><h3>Quiz</h3><p>Mit Rangliste auf dem iPad</p></div>
-      <div class="card r pop"><div class="ic">📱</div><h3>Besucher-App</h3><p>Programm, Challenges, Shop-Coupons, Feedback</p></div>
-      <div class="card r pop"><div class="ic">📍</div><h3>Moments</h3><p>Redaktion postet live vom Handy</p></div>
-      <div class="card r pop"><div class="ic">📡</div><h3>Livestream</h3><p>OBS streamt per RTMP direkt auf die Wall</p></div>
-      <div class="card r pop"><div class="ic">🎵</div><h3>Läuft gerade</h3><p>Songtitel &amp; Cover als drehende Platte</p></div>
+  <section class="slide" data-sec="produkt">
+    <div class="eyebrow fx">Funktionen</div>
+    <h2 data-split>Mehr als eine <span class="acc">Diashow.</span></h2>
+    <div class="feats">
+      <div class="feat hl fx"><span class="n">01</span><svg class="ic"><use href="#i-wall"/></svg><h3>Wall-Layouts</h3><p class="t">Schwebende Kacheln, Bühne oder Mosaik</p></div>
+      <div class="feat hl fx"><span class="n">02</span><svg class="ic" data-shared="cam"><use href="#i-cam"/></svg><h3>Fotostation</h3><p class="t">Rahmen, Countdown, Download per QR</p></div>
+      <div class="feat hl fx"><span class="n">03</span><svg class="ic"><use href="#i-drop"/></svg><h3>Color Hunt</h3><p class="t">5 Fotos in deiner Farbe – Sieger auf der Wall</p></div>
+      <div class="feat hl fx"><span class="n">04</span><svg class="ic"><use href="#i-quiz"/></svg><h3>Quiz</h3><p class="t">Mit Rangliste auf dem iPad</p></div>
+      <div class="feat hl fx"><span class="n">05</span><svg class="ic"><use href="#i-phone"/></svg><h3>Besucher-App</h3><p class="t">Programm, Challenges, Shop-Coupons, Feedback</p></div>
+      <div class="feat hl fx"><span class="n">06</span><svg class="ic"><use href="#i-pin"/></svg><h3>Moments</h3><p class="t">Redaktion postet live vom Handy</p></div>
+      <div class="feat hl fx"><span class="n">07</span><svg class="ic"><use href="#i-live"/></svg><h3>Livestream</h3><p class="t">OBS streamt per RTMP direkt auf die Wall</p></div>
+      <div class="feat hl fx"><span class="n">08</span><svg class="ic"><use href="#i-disc"/></svg><h3>Läuft gerade</h3><p class="t">Songtitel &amp; Cover als drehende Platte</p></div>
     </div>
   </section>
 
   <!-- 5 Ablauf -->
-  <section class="slide" data-hue="4">
-    <div class="eyebrow r">Ablauf an der Fotostation</div>
-    <h2 class="r">Vom Klick zur <span class="grad">Wall</span> in Sekunden</h2>
+  <section class="slide" data-sec="produkt">
+    <div class="eyebrow fx">Ablauf an der Fotostation</div>
+    <div class="headrow">
+      <svg class="ic bigic" data-shared="cam" style="color:var(--acc)"><use href="#i-cam"/></svg>
+      <h2 data-split>Vom Klick zur <span class="acc">Wall.</span></h2>
+    </div>
     <div class="flow">
-      <div class="step r"><div class="num">1</div><h3>Start</h3><p>Station öffnen, Rahmen auswählen</p></div>
-      <div class="step r"><div class="num">2</div><h3>Foto</h3><p>Auslöser, Countdown, Klick</p></div>
-      <div class="step r"><div class="num">3</div><h3>Zustimmen</h3><p>Haken „Mein Foto auf der Wall anzeigen“ – freiwillig</p></div>
-      <div class="step r"><div class="num">4</div><h3>Teilen</h3><p>Erscheint auf der Wall · QR-Code zum Mitnehmen (falls aktiviert)</p></div>
+      <div class="track"><i></i></div>
+      <div class="step"><div class="dot" style="--d:450ms">1</div><h3 class="fx" style="--d:550ms">Start</h3><p class="t fx" style="--d:620ms">Station öffnen, Rahmen auswählen</p></div>
+      <div class="step"><div class="dot" style="--d:1000ms">2</div><h3 class="fx" style="--d:1100ms">Foto</h3><p class="t fx" style="--d:1170ms">Auslöser, Countdown, Klick</p></div>
+      <div class="step"><div class="dot" style="--d:1550ms">3</div><h3 class="fx" style="--d:1650ms">Zustimmen</h3><p class="t fx" style="--d:1720ms">Haken „Mein Foto auf der Wall anzeigen“ – freiwillig</p></div>
+      <div class="step"><div class="dot" style="--d:2100ms">4</div><h3 class="fx" style="--d:2200ms">Teilen</h3><p class="t fx" style="--d:2270ms">Erscheint auf der Wall · QR-Code zum Mitnehmen (falls aktiviert)</p></div>
     </div>
   </section>
 
-  <!-- 6 Screenshots: Wall -->
-  <section class="slide" data-hue="5">
-    <div class="eyebrow r">Einblicke · Die Wall</div>
-    <div class="gallery g-wall">
-      <figure class="shot main r pop"><img src="img/wall-schweben.jpg" alt="Wall mit schwebenden Kacheln"><figcaption>Schwebende Kacheln</figcaption></figure>
-      <figure class="shot r pop"><img src="img/wall-buehne.jpg" alt="Wall im Bühnen-Layout"><figcaption>Bühne</figcaption></figure>
-      <figure class="shot r pop"><img src="img/wall-mosaik.jpg" alt="Wall im Mosaik-Layout"><figcaption>Mosaik</figcaption></figure>
-      <figure class="shot r pop"><img src="img/wall-qr-rangliste.jpg" alt="Wall mit QR-Codes und Rangliste"><figcaption>QR-Codes &amp; Rangliste</figcaption></figure>
-      <figure class="shot r pop"><img src="img/quiz-frage.jpg" alt="Quiz-Frage auf dem iPad"><figcaption>Quiz</figcaption></figure>
+  <!-- 6 Einblicke Wall -->
+  <section class="slide" data-sec="produkt">
+    <div class="eyebrow fx">Einblicke <span class="muted">· Die Wall</span></div>
+    <div class="g-wall">
+      <figure class="shot main reveal" style="--d:150ms"><img src="img/wall-schweben.jpg" alt="Wall mit schwebenden Kacheln" decoding="async"><figcaption class="cap fx" style="--d:900ms">Schwebende Kacheln</figcaption></figure>
+      <figure class="shot reveal" style="--d:300ms"><img src="img/wall-buehne.jpg" alt="Wall im Bühnen-Layout" decoding="async"><figcaption class="cap fx" style="--d:1000ms">Bühne</figcaption></figure>
+      <figure class="shot reveal" style="--d:400ms"><img src="img/wall-mosaik.jpg" alt="Wall im Mosaik-Layout" decoding="async"><figcaption class="cap fx" style="--d:1080ms">Mosaik</figcaption></figure>
+      <figure class="shot reveal" style="--d:500ms"><img src="img/wall-qr-rangliste.jpg" alt="Wall mit QR-Codes und Rangliste" decoding="async"><figcaption class="cap fx" style="--d:1160ms">QR-Codes &amp; Rangliste</figcaption></figure>
+      <figure class="shot reveal" style="--d:600ms"><img src="img/quiz-frage.jpg" alt="Quiz-Frage auf dem iPad" decoding="async"><figcaption class="cap fx" style="--d:1240ms">Quiz</figcaption></figure>
     </div>
   </section>
 
-  <!-- 7 Screenshots: Mobil & Admin -->
-  <section class="slide" data-hue="6">
-    <div class="eyebrow r">Einblicke · Handy &amp; Admin</div>
+  <!-- 7 Einblicke Handy & Admin -->
+  <section class="slide" data-sec="produkt">
+    <div class="eyebrow fx">Einblicke <span class="muted">· Handy &amp; Admin</span></div>
     <div class="mixed">
       <div class="phones">
-        <figure class="shot r pop float-a"><img src="img/station-rahmen.jpg" alt="Fotostation: Rahmen wählen"><figcaption>Station</figcaption></figure>
-        <figure class="shot r pop float-b"><img src="img/hunt-farbe.jpg" alt="Color Hunt: zugeteilte Farbe"><figcaption>Color Hunt</figcaption></figure>
-        <figure class="shot r pop float-a"><img src="img/app-programm.jpg" alt="Besucher-App: Programm"><figcaption>App</figcaption></figure>
-        <figure class="shot r pop float-b"><img src="img/live-moment.jpg" alt="Moments: Redaktion postet live"><figcaption>Moments</figcaption></figure>
+        <figure class="shot fx pop" style="--d:150ms"><img src="img/station-rahmen.jpg" alt="Fotostation: Rahmen wählen" decoding="async"><figcaption class="cap">Station</figcaption></figure>
+        <figure class="shot fx pop" style="--d:260ms"><img src="img/hunt-farbe.jpg" alt="Color Hunt: zugeteilte Farbe" decoding="async"><figcaption class="cap">Color Hunt</figcaption></figure>
+        <figure class="shot fx pop" style="--d:370ms"><img src="img/app-programm.jpg" alt="Besucher-App: Programm" decoding="async"><figcaption class="cap">App</figcaption></figure>
+        <figure class="shot fx pop" style="--d:480ms"><img src="img/live-moment.jpg" alt="Moments: Redaktion postet live" decoding="async"><figcaption class="cap">Moments</figcaption></figure>
       </div>
-      <div class="side stack">
-        <figure class="shot r pop" style="aspect-ratio:16/10"><img src="img/admin-neu-show.jpg" alt="Admin-Panel: Show-Modus"><figcaption>Admin · Show</figcaption></figure>
-        <p class="lead r" style="font-size:clamp(14px,1.3vw,22px)">Gäste brauchen <b>keine App</b> – nur den QR-Code. Das Team steuert alles live im <b>Admin-Panel</b>.</p>
+      <div>
+        <figure class="shot reveal" style="aspect-ratio:16/10;--d:500ms"><img src="img/admin-neu-show.jpg" alt="Admin-Panel: Show-Modus" decoding="async"><figcaption class="cap fx" style="--d:1200ms">Admin · Show</figcaption></figure>
+        <p class="lead fx" style="margin-top:4vh;--d:900ms">Gäste brauchen <b>keine App</b> – nur den QR-Code. Das Team steuert alles live im <b>Admin-Panel</b>.</p>
       </div>
     </div>
   </section>
 
   <!-- 8 Technik -->
-  <section class="slide" data-hue="7">
-    <div class="eyebrow r">Technik</div>
-    <h2 class="r">Schlank, lokal, <span class="grad">startklar</span></h2>
-    <div class="cards c3">
-      <div class="card r"><div class="ic">⚙️</div><h3>Node.js + Express</h3><p>Ein Server-Prozess (Node ≥ 20), Oberfläche in reinem HTML/CSS/JS</p></div>
-      <div class="card r"><div class="ic">🌐</div><h3>Ports im WLAN</h3><p><code>3000</code> HTTP · <code>3443</code> HTTPS (Kamera) · <code>1935</code> RTMP</p></div>
-      <div class="card r"><div class="ic">⚡</div><h3>Live-Updates</h3><p>Änderungen im Admin wirken sofort auf Wall &amp; Geräten</p></div>
-      <div class="card r"><div class="ic">🗂️</div><h3>Daten getrennt</h3><p>Eigener Datenordner außerhalb des Programms – Updates ohne Datenverlust</p></div>
-      <div class="card r"><div class="ic">🍏</div><h3>Ein Doppelklick</h3><p><code>Start-Mac.command</code> – fehlende Bibliotheken werden automatisch installiert</p></div>
-      <div class="card r"><div class="ic">🧪</div><h3>Getestet</h3><p>Sicherheits-, Regressions- und Browsertests mit <code>node --test</code></p></div>
-    </div>
-  </section>
-
-  <!-- 9 Sicherheit 1: Anmeldung -->
-  <section class="slide" data-hue="8">
-    <div class="eyebrow r">Sicherheit · 1/3 · Anmeldung</div>
-    <div class="split">
-      <div class="stack">
-        <span class="badge r">🔐 Pflicht für alle Admins</span>
-        <h2 class="r">Passwort <span class="grad">+ Handy</span></h2>
-        <p class="lead r">Zwei-Faktor-Anmeldung per <b>Passkey</b> (Face ID, Fingerabdruck, PIN) oder <b>Authenticator-App</b>. Keine SMS.</p>
-      </div>
-      <div class="cards c2">
-        <div class="card r"><h3>🧾 Backup-Codes</h3><p>10 Einmal-Codes, mit scrypt gehasht</p></div>
-        <div class="card r"><h3>⛔ Sperren</h3><p>Nach zu vielen falschen Passwörtern oder Codes</p></div>
-        <div class="card r"><h3>👥 Rollen</h3><p>Redaktion · Admin · Global Admin – geprüft auf dem Server</p></div>
-        <div class="card r"><h3>📲 Step-up</h3><p>Kritische Aktionen brauchen eine frische Handy-Bestätigung</p></div>
-        <div class="card r"><h3>🆕 Neue Geräte</h3><p>Redaktion braucht einen Freigabe-Code vom Global Admin</p></div>
-        <div class="card r"><h3>🚫 Keine Hintertür</h3><p>Kein Master- oder Standardpasswort</p></div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 10 Sicherheit 2: Daten & Server -->
-  <section class="slide" data-hue="9">
-    <div class="eyebrow r">Sicherheit · 2/3 · Daten &amp; Server</div>
-    <h2 class="r">Verschlüsselt und <span class="grad">gehärtet</span></h2>
-    <div class="cards c3">
-      <div class="card r"><div class="ic">🗝️</div><h3>AES-256-GCM</h3><p>Datenbank, HTTPS-Schlüssel, Protokoll und Sicherungen – Schlüssel getrennt im macOS-Schlüsselbund</p></div>
-      <div class="card r"><div class="ic">🔑</div><h3>scrypt</h3><p>Passwörter nie im Klartext, nach OWASP-Empfehlung gehasht</p></div>
-      <div class="card r"><div class="ic">🍪</div><h3>Sitzungen</h3><p>256-Bit-Tokens, nur als Hash gespeichert · HttpOnly, SameSite=Strict · Abmeldung nach 30 Min</p></div>
-      <div class="card r"><div class="ic">🔒</div><h3>Nur HTTPS im Netz</h3><p>Admin, Live-Kamera und Team-Chat nicht per unverschlüsseltem HTTP</p></div>
-      <div class="card r"><div class="ic">🧱</div><h3>Strenge CSP &amp; Header</h3><p>Schutz vor XSS und Cross-Site-Anfragen, Rate-Limits</p></div>
-      <div class="card r"><div class="ic">🔍</div><h3>Upload-Prüfung</h3><p>Dateityp am echten Inhalt erkannt, SVG mit Skripten abgelehnt</p></div>
-    </div>
-  </section>
-
-  <!-- 11 Sicherheit 3: Protokoll -->
-  <section class="slide" data-hue="10">
-    <div class="eyebrow r">Sicherheit · 3/3 · Nachvollziehbarkeit</div>
-    <div class="split">
-      <div class="stack">
-        <h2 class="r">Nichts geschieht <span class="grad">unbemerkt</span></h2>
-        <dl class="kv">
-          <dt class="r">⛓️ Audit-Log</dt><dd class="r">fälschungssicher per Hash-Kette, lokal verschlüsselt</dd>
-          <dt class="r">☁️ Supabase</dt><dd class="r">zentrale Kopie – Ändern und Löschen per Trigger blockiert, auch für Admins</dd>
-          <dt class="r">🚨 Security Center</dt><dd class="r">Warnungen im Admin-Panel, optional per E-Mail</dd>
-          <dt class="r">🙈 Nie im Log</dt><dd class="r">Passwörter, Codes, Tokens, 2FA-Geheimnisse</dd>
-        </dl>
-        <div class="r" style="display:flex;gap:2.4vw;align-items:flex-end;margin-top:4vh">
-          <div><div class="stat grad">37</div><div class="small">automatische Tests</div></div>
-          <div><div class="stat grad">0</div><div class="small">Schwachstellen laut npm audit</div></div>
+  <section class="slide" data-sec="produkt">
+    <div class="split" style="align-items:start">
+      <div>
+        <div class="eyebrow fx">Technik</div>
+        <h2 data-split>Schlank. Lokal. <span class="acc">Startklar.</span></h2>
+        <div class="ports fx">
+          <div><b>3000</b><span>HTTP</span></div>
+          <div><b>3443</b><span>HTTPS (Kamera)</span></div>
+          <div><b>1935</b><span>RTMP</span></div>
         </div>
       </div>
-      <figure class="shot sc pan r pop"><img src="img/security-center.png" alt="Security Center im Admin-Panel"><figcaption>Security Center</figcaption></figure>
+      <dl class="specs">
+        <dt class="hl fx">Server</dt><dd class="hl fx">Node.js + Express – ein Server-Prozess (Node ≥ 20)</dd>
+        <dt class="hl fx">Oberfläche</dt><dd class="hl fx">Reines HTML, CSS und JavaScript</dd>
+        <dt class="hl fx">Live-Updates</dt><dd class="hl fx">Änderungen im Admin wirken sofort auf Wall &amp; Geräten</dd>
+        <dt class="hl fx">Daten</dt><dd class="hl fx">Eigener Datenordner außerhalb des Programms – Updates ohne Datenverlust</dd>
+        <dt class="hl fx">Start</dt><dd class="hl fx">Ein Doppelklick auf <code>Start-Mac.command</code> – fehlende Bibliotheken werden automatisch installiert</dd>
+        <dt class="hl fx">Tests</dt><dd class="hl fx">Sicherheits-, Regressions- und Browsertests mit <code>node --test</code></dd>
+      </dl>
     </div>
   </section>
 
-  <!-- 12 Datenschutz & Moderation -->
-  <section class="slide" data-hue="11">
-    <div class="eyebrow r">Datenschutz &amp; Moderation</div>
-    <h2 class="r">Die Gäste <span class="grad">entscheiden</span></h2>
-    <div class="cards c3">
-      <div class="card r pop"><div class="ic">✅</div><h3>Nur mit Zustimmung</h3><p>Fotos ohne Haken des Gastes kann der Server nicht auf die Wall legen</p></div>
-      <div class="card r pop"><div class="ic">👀</div><h3>Freigabe-Pflicht</h3><p>Optional: Fotos und Moments erst nach Prüfung im Admin sichtbar</p></div>
-      <div class="card r pop"><div class="ic">⬇️</div><h3>Download aus</h3><p>Foto-Download per QR ist standardmäßig deaktiviert</p></div>
-      <div class="card r pop"><div class="ic">🗑️</div><h3>Auto-Löschen</h3><p>Alte Fotos nach einstellbarer Zeit automatisch entfernen</p></div>
-      <div class="card r pop"><div class="ic">🏠</div><h3>Daten bleiben vor Ort</h3><p>Fotos und Inhalte liegen auf dem Laptop – nicht in der Cloud</p></div>
-      <div class="card r pop"><div class="ic">🤏</div><h3>Datensparsam</h3><p>Protokoll ohne Gästenamen und Fotos · kein Fingerprinting · Supabase in Frankfurt</p></div>
+  <!-- 9 Kapitel Sicherheit -->
+  <section class="slide chapter" data-sec="sicherheit">
+    <div class="eyebrow fx">Kapitel 2</div>
+    <h1 data-split>Sicherheit<span class="acc">.</span></h1>
+    <div class="three">
+      <span class="fx"><b>Zwei Faktoren</b> für jeden Admin</span>
+      <span class="fx"><b>Verschlüsselt</b> gespeichert</span>
+      <span class="fx"><b>Lückenlos</b> protokolliert</span>
     </div>
   </section>
 
-  <!-- 13 Ausblick -->
-  <section class="slide" data-hue="12">
-    <div class="eyebrow r">Ausblick</div>
-    <div class="split">
-      <h2 class="r">Was <span class="grad">als Nächstes</span> kommt</h2>
-      <div class="cards">
-        <div class="card r left"><h3>🧱 Verbund-Wall</h3><p>Mehrere iPads nebeneinander als eine große Wall – noch experimentell</p></div>
-        <div class="card r left"><h3>📱 Praxistest Sicherheit</h3><p>Passkey per echtem iPhone/Android, echte Authenticator-App, Mac-Schlüsselbund</p></div>
-        <div class="card r left"><h3>💻 Weitere Systeme</h3><p>Betrieb unter Windows ist bisher nicht getestet</p></div>
-        <div class="card r left"><h3>🔁 Routine</h3><p>Schlüssel alle 90 Tage rotieren, Passwörter und Stream-Keys erneuern</p></div>
+  <!-- 10 Sicherheit: Anmeldung (Face-ID-Animation) -->
+  <section class="slide" data-sec="sicherheit">
+    <div class="split" style="grid-template-columns:.85fr 1.15fr">
+      <div class="fid-stage fid" id="fid" title="Klicken zum Wiederholen">
+        <div class="floor"></div>
+        <div class="phone-shake">
+          <div class="phone">
+            <div class="screen">
+              <div class="island"></div>
+              <div class="scr-title">Wall of Content<b>Admin-Anmeldung</b></div>
+              <div class="facebox">
+                <div class="face">
+                  <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="trk" cx="50" cy="50" r="47"/><circle class="rp" cx="50" cy="50" r="47" pathLength="100" transform="rotate(-90 50 50)"/></svg>
+                  <svg class="glyph" viewBox="0 0 100 100" aria-hidden="true">
+                    <path d="M8 30V20A12 12 0 0 1 20 8h10M70 8h10a12 12 0 0 1 12 12v10M92 70v10a12 12 0 0 1-12 12H70M30 92H20A12 12 0 0 1 8 80V70"/>
+                    <path d="M34 36v8M66 36v8M50 36v18h-5M36 66c8 7 20 7 28 0"/>
+                  </svg>
+                  <div class="scanwin"><div class="scanline"></div></div>
+                  <svg class="check" viewBox="0 0 100 100" aria-hidden="true"><path pathLength="1" d="M28 52l15 15 30-32"/></svg>
+                </div>
+                <div class="lockwrap">
+                  <div class="ripple"></div><div class="ripple r2"></div>
+                  <svg class="lock" data-shared="lock" viewBox="0 0 48 60" aria-hidden="true">
+                    <path class="shackle" d="M13 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="#f5f5f7" stroke-width="5.5" stroke-linecap="round"/>
+                    <g class="lockbody"><rect x="5" y="26" width="38" height="30" rx="8" fill="#f5f5f7"/><circle cx="24" cy="39" r="4" fill="#000"/><rect x="22.2" y="40" width="3.6" height="8" rx="1.8" fill="#000"/></g>
+                  </svg>
+                </div>
+              </div>
+              <div class="lbl"><span class="l1">Face ID</span><span class="l2">Bestätigt</span><span class="l3">Angemeldet &amp; gesichert</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="replay">Klicken zum Wiederholen</div>
+      </div>
+      <div>
+        <div class="eyebrow fx">Sicherheit <span class="muted">· Anmeldung · Pflicht für alle Admins</span></div>
+        <h2 data-split>Passwort.<br><span class="acc">Plus Handy.</span></h2>
+        <p class="lead fx">Zwei-Faktor-Anmeldung per <b>Passkey</b> (Face ID, Fingerabdruck, PIN) oder <b>Authenticator-App</b>. Keine SMS.</p>
+        <div class="facts">
+          <div class="hl fx"><svg class="ic"><use href="#i-codes"/></svg><div><h3>Backup-Codes</h3><p class="t">10 Einmal-Codes, mit scrypt gehasht</p></div></div>
+          <div class="hl fx"><svg class="ic"><use href="#i-ban"/></svg><div><h3>Sperren</h3><p class="t">Nach zu vielen falschen Passwörtern oder Codes</p></div></div>
+          <div class="hl fx"><svg class="ic"><use href="#i-users"/></svg><div><h3>Rollen</h3><p class="t">Redaktion · Admin · Global Admin – geprüft auf dem Server</p></div></div>
+          <div class="hl fx"><svg class="ic"><use href="#i-stepup"/></svg><div><h3>Step-up</h3><p class="t">Kritische Aktionen brauchen eine frische Handy-Bestätigung</p></div></div>
+          <div class="hl fx"><svg class="ic"><use href="#i-devplus"/></svg><div><h3>Neue Geräte</h3><p class="t">Redaktion braucht einen Freigabe-Code vom Global Admin</p></div></div>
+          <div class="hl fx"><svg class="ic"><use href="#i-key"/></svg><div><h3>Keine Hintertür</h3><p class="t">Kein Master- oder Standardpasswort</p></div></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- 14 Danke -->
-  <section class="slide end" data-hue="13">
-    <div class="ring"></div><div class="ring r2"></div>
-    <div class="eyebrow r" style="justify-content:center">Wall of Content</div>
-    <h1 class="r"><span class="grad">Danke!</span></h1>
-    <p class="lead r" style="margin:4vh auto 0">Fragen? Ausprobieren? Einfach Foto machen.</p>
-    <img class="r" src="img/tecspace-lok-weiss.svg" alt="tecspaze" style="height:clamp(24px,2.8vw,44px);margin-top:6vh;opacity:.85">
+  <!-- 11 Sicherheit: Daten & Server -->
+  <section class="slide" data-sec="sicherheit">
+    <div class="eyebrow fx">Sicherheit <span class="muted">· Daten &amp; Server</span></div>
+    <div class="headrow" style="margin-bottom:3vh;align-items:center">
+      <svg class="lock-hero" data-shared="lock" viewBox="0 0 48 60" aria-hidden="true">
+        <path d="M13 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="#f5f5f7" stroke-width="5.5" stroke-linecap="round"/>
+        <g><rect x="5" y="26" width="38" height="30" rx="8" fill="#f5f5f7"/><circle cx="24" cy="39" r="4" fill="#000"/><rect x="22.2" y="40" width="3.6" height="8" rx="1.8" fill="#000"/></g>
+      </svg>
+      <h2 data-split>Verschlüsselt. <span class="acc">Gehärtet.</span></h2>
+    </div>
+    <div class="hero-spec fx">
+      <b>AES-256-GCM</b>
+      <span>für Datenbank, HTTPS-Schlüssel, Protokoll und Sicherungen – der Schlüssel liegt getrennt im macOS-Schlüsselbund.</span>
+    </div>
+    <div class="grid5">
+      <div class="hl fx"><svg class="ic"><use href="#i-key"/></svg><h3>scrypt</h3><p class="t">Passwörter nie im Klartext, nach OWASP-Empfehlung gehasht</p></div>
+      <div class="hl fx"><svg class="ic"><use href="#i-clock"/></svg><h3>Sitzungen</h3><p class="t">256-Bit-Tokens, nur als Hash gespeichert · HttpOnly, SameSite=Strict · Abmeldung nach 30 Min</p></div>
+      <div class="hl fx"><svg class="ic"><use href="#i-globe"/></svg><h3>Nur HTTPS im Netz</h3><p class="t">Admin, Live-Kamera und Team-Chat nicht per unverschlüsseltem HTTP</p></div>
+      <div class="hl fx"><svg class="ic"><use href="#i-brick"/></svg><h3>Strenge CSP &amp; Header</h3><p class="t">Schutz vor XSS und Cross-Site-Anfragen, Rate-Limits</p></div>
+      <div class="hl fx"><svg class="ic"><use href="#i-filecheck"/></svg><h3>Upload-Prüfung</h3><p class="t">Dateityp am echten Inhalt erkannt, SVG mit Skripten abgelehnt</p></div>
+    </div>
+  </section>
+
+  <!-- 12 Sicherheits-Dashboard -->
+  <section class="slide dash-slide" data-sec="sicherheit">
+    <div class="eyebrow fx">Sicherheit <span class="muted">· Nachvollziehbarkeit</span></div>
+    <h2 data-split>Nichts geschieht <span class="acc">unbemerkt.</span></h2>
+    <div class="dash">
+      <div class="toast" aria-hidden="true"><svg class="ic"><use href="#i-bell"/></svg><div><b>Security Center · Warnung</b>Im Admin-Panel, optional per E-Mail</div></div>
+
+      <div class="pnl dhead fx" style="--d:200ms">
+        <div class="ttl"><svg class="ic"><use href="#i-shield"/></svg><div>Security Center<small>Wall of Content · Admin-Panel</small></div></div>
+        <div class="pills">
+          <span class="pill live"><i></i>Live</span>
+          <span class="pill"><i></i>2FA Pflicht</span>
+          <span class="pill"><i></i>Nur HTTPS im Netz</span>
+          <span class="pill acc"><i></i>Audit-Log verschlüsselt</span>
+        </div>
+      </div>
+
+      <div class="pnl kpi fx" style="--d:300ms"><div class="num"><span data-count="37">37</span></div><div class="sub">automatische Tests</div></div>
+      <div class="pnl kpi fx" style="--d:380ms"><div class="num"><span class="zero">0</span></div><div class="sub">Schwachstellen laut npm audit</div></div>
+      <div class="pnl kpi fx" style="--d:460ms"><div class="num"><span data-count="256">256</span><small>Bit</small></div><div class="sub">Sitzungs-Tokens, nur als Hash gespeichert</div></div>
+      <div class="pnl kpi fx" style="--d:540ms"><div class="num"><span data-count="30">30</span><small>Min</small></div><div class="sub">bis zur automatischen Abmeldung</div></div>
+
+      <div class="pnl layers fx" style="--d:620ms">
+        <h4>Schutzschichten <span>Status</span></h4>
+        <div class="lay" style="--d:800ms"><span>Zwei-Faktor (Passkey / App)</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
+        <div class="lay" style="--d:920ms"><span>AES-256-GCM</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
+        <div class="lay" style="--d:1040ms"><span>CSP, Header, Rate-Limits</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
+        <div class="lay" style="--d:1160ms"><span>Upload-Prüfung</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
+        <div class="lay" style="--d:1280ms"><span>Kontosperre bei Fehlversuchen</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
+      </div>
+
+      <div class="pnl chain fx" style="--d:700ms">
+        <h4>Audit-Log <span>Hash-Kette</span></h4>
+        <div class="blocks">
+          <div class="blk" style="--d:900ms">#1</div><div class="link" style="--d:1050ms"></div>
+          <div class="blk" style="--d:1150ms">#2</div><div class="link" style="--d:1300ms"></div>
+          <div class="blk" style="--d:1400ms">#3</div><div class="link" style="--d:1550ms"></div>
+          <div class="blk last" style="--d:1650ms">#4</div>
+        </div>
+        <div class="hashes fx fade" style="--d:1800ms">Jeder Eintrag enthält den <b>Hash des vorherigen</b> – nachträgliches Ändern bricht die Kette.</div>
+        <div class="sync fx" style="--d:2000ms"><svg class="ic"><use href="#i-cloud"/></svg><span>Kopie in Supabase – Ändern &amp; Löschen per Trigger blockiert, auch für Admins</span></div>
+      </div>
+
+      <div class="pnl never fx" style="--d:780ms">
+        <h4>Nie im Log</h4>
+        <div class="red" style="--d:1100ms"><span>Passwörter</span><s></s></div>
+        <div class="red" style="--d:1200ms"><span>Codes</span><s></s></div>
+        <div class="red" style="--d:1300ms"><span>Tokens</span><s></s></div>
+        <div class="red" style="--d:1400ms"><span>2FA-Geheimnisse</span><s></s></div>
+      </div>
+      <div class="note">Schematische Darstellung des Security Centers</div>
+    </div>
+  </section>
+
+  <!-- 13 Datenschutz & Moderation -->
+  <section class="slide" data-sec="sicherheit">
+    <div class="split" style="grid-template-columns:.8fr 1.2fr">
+      <div>
+        <div class="eyebrow fx">Datenschutz &amp; Moderation</div>
+        <h2 data-split>Die Gäste <span class="acc">entscheiden.</span></h2>
+        <div class="consent fx pop" style="--d:500ms">
+          <div class="ph"><img src="img/station-rahmen.jpg" alt="Fotostation" decoding="async"></div>
+          <div class="trow"><span>Mein Foto auf der Wall anzeigen</span><span class="tg" aria-hidden="true"></span></div>
+          <div class="t2">Ohne diesen Haken kann der Server das Foto nicht auf die Wall legen.</div>
+        </div>
+      </div>
+      <div class="list6">
+        <div class="hl fx"><h3><svg class="ic"><use href="#i-checkbox"/></svg>Nur mit Zustimmung</h3><p class="t">Fotos ohne Haken des Gastes kann der Server nicht auf die Wall legen</p></div>
+        <div class="hl fx"><h3><svg class="ic"><use href="#i-eye"/></svg>Freigabe-Pflicht</h3><p class="t">Optional: Fotos und Moments erst nach Prüfung im Admin sichtbar</p></div>
+        <div class="hl fx"><h3><svg class="ic"><use href="#i-dloff"/></svg>Download aus</h3><p class="t">Foto-Download per QR ist standardmäßig deaktiviert</p></div>
+        <div class="hl fx"><h3><svg class="ic"><use href="#i-trash"/></svg>Auto-Löschen</h3><p class="t">Alte Fotos nach einstellbarer Zeit automatisch entfernen</p></div>
+        <div class="hl fx"><h3><svg class="ic"><use href="#i-home"/></svg>Daten bleiben vor Ort</h3><p class="t">Fotos und Inhalte liegen auf dem Laptop – nicht in der Cloud</p></div>
+        <div class="hl fx"><h3><svg class="ic"><use href="#i-min"/></svg>Datensparsam</h3><p class="t">Protokoll ohne Gästenamen und Fotos · kein Fingerprinting · Supabase in Frankfurt</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 14 Ausblick -->
+  <section class="slide" data-sec="ende">
+    <div class="split">
+      <div>
+        <div class="eyebrow fx">Ausblick</div>
+        <h2 data-split>Was als <span class="acc">Nächstes</span> kommt.</h2>
+      </div>
+      <div class="road">
+        <div class="hl fx side"><span class="k">01</span><div><h3>Verbund-Wall</h3><p class="t">Mehrere iPads nebeneinander als eine große Wall – noch experimentell</p></div></div>
+        <div class="hl fx side"><span class="k">02</span><div><h3>Praxistest Sicherheit</h3><p class="t">Passkey per echtem iPhone/Android, echte Authenticator-App, Mac-Schlüsselbund</p></div></div>
+        <div class="hl fx side"><span class="k">03</span><div><h3>Weitere Systeme</h3><p class="t">Betrieb unter Windows ist bisher nicht getestet</p></div></div>
+        <div class="hl fx side"><span class="k">04</span><div><h3>Routine</h3><p class="t">Schlüssel alle 90 Tage rotieren, Passwörter und Stream-Keys erneuern</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 15 Danke -->
+  <section class="slide end" data-sec="ende">
+    <h1 data-split>Danke<span class="acc">.</span></h1>
+    <p class="lead fx" style="--d:600ms">Fragen? Ausprobieren? Einfach Foto machen.</p>
+    <img class="fx fade" style="--d:900ms" src="img/tecspace-lok-weiss.svg" alt="tecspaze">
   </section>
 
 </main>
 
-<div class="dots" id="dots"></div>
+<div class="wipe" id="wipe"></div>
 <div class="hud">
   <div class="brand"><img src="img/tecspace-lok-weiss.svg" alt="">Wall of Content</div>
   <div class="counter">
-    <button class="nav" id="prev" aria-label="Vorherige Folie">‹</button>
+    <button class="nav" id="prev" aria-label="Vorherige Folie"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <span><b id="cur">01</b> / <span id="tot">00</span></span>
-    <button class="nav" id="next" aria-label="Nächste Folie">›</button>
+    <button class="nav" id="next" aria-label="Nächste Folie"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div>
 <div class="hint" id="hint">← → oder Leertaste · F für Vollbild</div>
 
 <script>
 (() => {
-  if (/[?&]static\b/.test(location.search)) document.documentElement.classList.add('static');
+  const root = document.documentElement;
+  const $ = (id) => document.getElementById(id);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = reduce || /[?&]static\b/.test(location.search);
+  if (calm) root.classList.add('static');
+
+  /* ---------- echte Federphysik als CSS linear()-Kurven ---------- */
+  const SP = {
+    soft:   { e: 'cubic-bezier(.22,1,.36,1)', d: 800 },
+    bounce: { e: 'cubic-bezier(.34,1.56,.64,1)', d: 900 },
+    snap:   { e: 'cubic-bezier(.34,1.9,.5,1)', d: 500 }
+  };
+  function spring(zeta, omega) { // gedämpfter harmonischer Oszillator, Start 0 -> Ziel 1
+    const wd = omega * Math.sqrt(1 - zeta * zeta);
+    const amp = 1 + zeta / Math.sqrt(1 - zeta * zeta);
+    const T = Math.log(amp / 0.0015) / (zeta * omega);
+    const N = 64, pts = [];
+    for (let k = 0; k <= N; k++) {
+      const t = T * k / N;
+      const x = 1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + (zeta * omega / wd) * Math.sin(wd * t));
+      pts.push(k === N ? 1 : +x.toFixed(4));
+    }
+    return { e: `linear(${pts.join(', ')})`, d: Math.round(T * 1000) };
+  }
+  if (window.CSS && CSS.supports('transition-timing-function', 'linear(0, 0.5, 1)')) {
+    SP.soft = spring(0.86, 13);   // ruhig, kaum Überschwingen
+    SP.bounce = spring(0.52, 12); // sichtbares Federn
+    SP.snap = spring(0.36, 28);   // harter Schnapp (Schlossbügel)
+  }
+  for (const k in SP) {
+    root.style.setProperty(`--sp-${k}`, SP[k].e);
+    root.style.setProperty(`--sp-${k}-d`, SP[k].d + 'ms');
+  }
+
+  /* ---------- Text in Wörter mit Maske zerlegen ---------- */
+  document.querySelectorAll('[data-split]').forEach((el) => {
+    let wi = 0;
+    const walk = (node) => {
+      [...node.childNodes].forEach((ch) => {
+        if (ch.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          ch.textContent.split(/(\s+)/).forEach((p) => {
+            if (!p) return;
+            if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); return; }
+            const o = document.createElement('span'), i = document.createElement('span');
+            o.className = 'w'; i.textContent = p; i.style.setProperty('--wi', wi++);
+            o.appendChild(i); frag.appendChild(o);
+          });
+          ch.replaceWith(frag);
+        } else if (ch.nodeType === 1 && ch.tagName !== 'BR') walk(ch);
+      });
+    };
+    walk(el);
+    el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
+  });
+
   const slides = [...document.querySelectorAll('.slide')];
   const n = slides.length;
   const pad = (x) => String(x).padStart(2, '0');
-  const $ = (id) => document.getElementById(id);
-  const blobs = document.querySelectorAll('.blob');
-  const palettes = [
-    ['#ff2e93', '#8b5cf6', '#22d3ee'], ['#f97316', '#ff2e93', '#8b5cf6'], ['#22d3ee', '#8b5cf6', '#ff2e93'],
-    ['#8b5cf6', '#22d3ee', '#b6f36a'], ['#ff2e93', '#f97316', '#22d3ee'], ['#6366f1', '#ff2e93', '#22d3ee'],
-    ['#22d3ee', '#ff2e93', '#8b5cf6'], ['#3b82f6', '#8b5cf6', '#22d3ee'], ['#10b981', '#3b82f6', '#8b5cf6'],
-    ['#06b6d4', '#10b981', '#6366f1'], ['#ef4444', '#8b5cf6', '#22d3ee'], ['#b6f36a', '#22d3ee', '#8b5cf6'],
-    ['#8b5cf6', '#ff2e93', '#f97316'], ['#ff2e93', '#8b5cf6', '#22d3ee']
-  ];
 
-  // Stagger-Index pro Folie vergeben
-  slides.forEach((s) => s.querySelectorAll('.r').forEach((el, i) => el.style.setProperty('--i', i)));
-
-  $('tot').textContent = pad(n);
-  const dots = $('dots');
-  slides.forEach((_, i) => {
-    const b = document.createElement('button');
-    b.setAttribute('aria-label', 'Folie ' + (i + 1));
-    b.onclick = () => go(i);
-    dots.appendChild(b);
+  // gestaffelte Verzögerung in DOM-Reihenfolge (nur wo nicht explizit gesetzt)
+  slides.forEach((s) => {
+    let k = 0;
+    s.querySelectorAll('.fx, [data-split], .hl').forEach((el) => {
+      if (!el.style.getPropertyValue('--d')) el.style.setProperty('--d', (60 + k * 70) + 'ms');
+      k++;
+    });
   });
+  $('tot').textContent = pad(n);
 
-  let cur = -1;
+  /* ---------- Face ID -> Kippen -> Schloss ---------- */
+  const fid = $('fid');
+  const FID_STATES = ['s-scan', 's-ok', 's-tilt', 's-lock', 's-click'];
+  function fidReset() { (fid._t || []).forEach(clearTimeout); fid._t = []; fid.classList.remove(...FID_STATES); }
+  function fidRun() {
+    fidReset();
+    if (calm) { fid.classList.add(...FID_STATES.slice(0, 4)); return; }
+    void fid.offsetWidth;
+    const seq = [[450, 's-scan'], [2050, 's-ok'], [2850, 's-tilt'], [3750, 's-lock'], [3750 + 85, 's-click']];
+    fid._t = seq.map(([t, c]) => setTimeout(() => fid.classList.add(c), t));
+  }
+  fid.addEventListener('click', fidRun);
+
+  /* ---------- hochzählende Zahlen ---------- */
+  function countUp(slide) {
+    slide.querySelectorAll('[data-count]').forEach((el, idx) => {
+      cancelAnimationFrame(el._raf);
+      const to = +el.dataset.count;
+      if (calm) { el.textContent = to; return; }
+      const t0 = performance.now() + 500 + idx * 90, dur = 1500;
+      el.textContent = '0';
+      const step = (now) => {
+        const p = Math.min(1, Math.max(0, (now - t0) / dur));
+        el.textContent = Math.round(to * (1 - Math.pow(1 - p, 4)));
+        if (p < 1) el._raf = requestAnimationFrame(step);
+      };
+      el._raf = requestAnimationFrame(step);
+    });
+  }
+
+  function enter(s) { if (s.contains(fid)) fidRun(); countUp(s); }
+  function leave(s) { if (s.contains(fid)) fidReset(); s.querySelectorAll('[data-count]').forEach((el) => cancelAnimationFrame(el._raf)); }
+
+  /* ---------- Shared-Element-Übergang (FLIP, nur transform) ---------- */
+  function prepareShared(a, b) {
+    if (calm) return () => {};
+    const pairs = [];
+    a.querySelectorAll('[data-shared]').forEach((el) => {
+      const tgt = b.querySelector(`[data-shared="${el.dataset.shared}"]`);
+      const r0 = el.getBoundingClientRect();
+      if (tgt && r0.width) pairs.push([el, tgt, r0]);
+    });
+    return () => pairs.forEach(([el, tgt, r0]) => {
+      const r1 = tgt.getBoundingClientRect();
+      if (!r1.width) return;
+      const c = tgt.cloneNode(true);
+      c.removeAttribute('data-shared');
+      Object.assign(c.style, { position: 'fixed', left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px',
+        margin: 0, zIndex: 30, transformOrigin: '0 0', pointerEvents: 'none', willChange: 'transform' });
+      document.body.appendChild(c);
+      tgt.style.visibility = 'hidden'; el.style.visibility = 'hidden';
+      const s = r0.width / r1.width;
+      const anim = c.animate([
+        { transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${s})` },
+        { transform: 'none' }
+      ], { duration: SP.bounce.d, easing: SP.bounce.e });
+      anim.onfinish = anim.oncancel = () => { tgt.style.visibility = ''; c.remove(); };
+      setTimeout(() => { el.style.visibility = ''; }, 900);
+    });
+  }
+
+  /* ---------- Navigation ---------- */
+  let cur = -1, busy = false;
+  const outTimers = new Map();
+  function swap(from, to) {
+    const a = slides[from], b = slides[to];
+    const runShared = a && to === from + 1 ? prepareShared(a, b) : null;
+    if (a) {
+      a.classList.remove('cur'); a.classList.add('out');
+      a.style.setProperty('--dir', to > from ? 1 : -1);
+      a.setAttribute('aria-hidden', 'true');
+      clearTimeout(outTimers.get(a));
+      outTimers.set(a, setTimeout(() => { a.classList.remove('out', 'on'); leave(a); }, 760));
+    }
+    clearTimeout(outTimers.get(b));
+    b.classList.remove('out');
+    if (b.classList.contains('on')) { b.classList.remove('on'); void b.offsetWidth; }
+    b.classList.add('cur', 'on');
+    b.setAttribute('aria-hidden', 'false');
+    enter(b);
+    if (runShared) runShared();
+    cur = to;
+    $('cur').textContent = pad(to + 1);
+    $('prog').style.transform = `scaleX(${(to + 1) / n})`;
+    history.replaceState(null, '', '#' + (to + 1));
+  }
   function go(i) {
     i = Math.max(0, Math.min(n - 1, i));
-    if (i === cur) return;
-    slides.forEach((s, k) => {
-      s.classList.toggle('active', k === i);
-      s.classList.toggle('before', k < i);
-      s.setAttribute('aria-hidden', k === i ? 'false' : 'true');
-    });
-    cur = i;
-    $('cur').textContent = pad(i + 1);
-    $('progress').style.width = ((i + 1) / n * 100) + '%';
-    [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
-    const p = palettes[i % palettes.length];
-    blobs.forEach((b, k) => {
-      b.style.background = `radial-gradient(circle, ${p[k]}, transparent 65%)`;
-      b.style.transform = `translate(${Math.sin(i * 1.7 + k) * 8}vmax, ${Math.cos(i * 1.3 + k) * 6}vmax)`;
-    });
-    history.replaceState(null, '', '#' + (i + 1));
+    if (i === cur || busy) return;
+    const from = cur;
+    const sectionChange = from >= 0 && slides[from].dataset.sec !== slides[i].dataset.sec && !calm;
+    if (!sectionChange) return swap(from, i);
+    // Kapitelwechsel: vollflächiger Akzent-Wischer (ein einziger Layer, nur transform)
+    busy = true;
+    const dir = i > from ? 1 : -1;
+    const w = $('wipe');
+    const anim = w.animate([
+      { transform: `translate3d(${101 * dir}%,0,0)` },
+      { transform: 'translate3d(0,0,0)', offset: .42, easing: 'cubic-bezier(.3,0,.2,1)' },
+      { transform: 'translate3d(0,0,0)', offset: .5 },
+      { transform: `translate3d(${-101 * dir}%,0,0)` }
+    ], { duration: 900, easing: 'cubic-bezier(.7,0,.3,1)' });
+    setTimeout(() => swap(from, i), 400);
+    anim.onfinish = anim.oncancel = () => { busy = false; };
   }
+  slides.forEach((s) => s.setAttribute('aria-hidden', 'true'));
   const next = () => go(cur + 1), prev = () => go(cur - 1);
   $('next').onclick = next; $('prev').onclick = prev;
 
-  let hintTimer = setTimeout(() => $('hint').classList.add('gone'), 5000);
+  const hint = $('hint');
+  const hintTimer = setTimeout(() => hint.classList.add('gone'), 5000);
   document.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const k = e.key;
@@ -509,13 +985,11 @@
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
     else if (k === 'Home') go(0);
     else if (k === 'End') go(n - 1);
-    else if (k === 'f' || k === 'F') {
-      if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
-    } else return;
-    $('hint').classList.add('gone'); clearTimeout(hintTimer);
+    else if (k === 'f' || k === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.(); }
+    else return;
+    hint.classList.add('gone'); clearTimeout(hintTimer);
   });
 
-  // Wischen auf Touch-Geräten
   let sx = 0, sy = 0, st = 0;
   document.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
   document.addEventListener('touchend', (e) => {
@@ -523,26 +997,15 @@
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3 && Date.now() - st < 800) dx < 0 ? next() : prev();
   }, { passive: true });
 
-  // Mausrad (gedrosselt)
   let wheelLock = 0;
   document.addEventListener('wheel', (e) => {
     if (Date.now() < wheelLock || Math.abs(e.deltaY) < 30) return;
-    if (e.target.closest('.slide') && e.target.closest('.slide').scrollHeight > innerHeight + 4) return;
+    const s = e.target.closest && e.target.closest('.slide');
+    if (s && s.scrollHeight > s.clientHeight + 4) return;
     wheelLock = Date.now() + 900; e.deltaY > 0 ? next() : prev();
   }, { passive: true });
 
-  // schwebende Kacheln im Hintergrund
-  const tiles = $('tiles');
-  for (let k = 0; k < 14; k++) {
-    const t = document.createElement('div');
-    t.className = 'tile';
-    const s = 30 + Math.random() * 90;
-    Object.assign(t.style, { width: s + 'px', height: s + 'px', left: Math.random() * 100 + 'vw',
-      animationDuration: 22 + Math.random() * 26 + 's', animationDelay: -Math.random() * 40 + 's' });
-    tiles.appendChild(t);
-  }
-
-  window.addEventListener('hashchange', () => go(parseInt(location.hash.slice(1), 10) - 1 || 0));
+  window.addEventListener('hashchange', () => go((parseInt(location.hash.slice(1), 10) || 1) - 1));
   go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
 })();
 </script>
