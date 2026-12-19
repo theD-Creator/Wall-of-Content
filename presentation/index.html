@@ -108,6 +108,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 .reel { padding: 0; background: #000; }
 .reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; opacity: 0; transition: opacity .6s ease; }
 .reel.has-video video { opacity: 1; }
+.reel.has-video::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
 .reel-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 7vw; }
 .reel.has-video .reel-ph { display: none; }
 .reel-ph h1 { margin-top: 5vh; }
