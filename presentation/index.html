@@ -104,7 +104,18 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 .mosaic img { width: 100%; height: 100%; object-fit: cover; }
 .mosaic .tall { grid-row: span 2; }
 
-/* ---------- 2 Problem ---------- */
+/* ---------- 2 Showreel ---------- */
+.reel { padding: 0; background: #000; }
+.reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; opacity: 0; transition: opacity .6s ease; }
+.reel.has-video video { opacity: 1; }
+.reel-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 7vw; }
+.reel.has-video .reel-ph { display: none; }
+.reel-ph h1 { margin-top: 5vh; }
+.reel-ph .lead { margin: 3.5vh auto 0; }
+.reel-play { width: clamp(64px, 6.4vw, 112px); aspect-ratio: 1; border-radius: 50%; border: 1.5px solid var(--acc); display: grid; place-items: center; }
+.reel-play svg { width: 42%; height: 42%; fill: var(--acc); margin-left: 8%; }
+
+/* ---------- 3 Problem ---------- */
 .statement { font-size: clamp(30px, 4.1vw, 74px); font-weight: 650; line-height: 1.08; letter-spacing: -.04em; max-width: 20ch; }
 .statement .gone { color: var(--dim); }
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vw; margin-top: 8vh; }
@@ -441,7 +452,17 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     </div>
   </section>
 
-  <!-- 2 Problem & Idee -->
+  <!-- 2 Showreel (vollflächig; Datei presentation/showreel.mp4, Platzhalter solange sie fehlt) -->
+  <section class="slide reel" data-sec="intro">
+    <video id="reel" src="showreel.mp4" muted playsinline loop preload="none" aria-label="Showreel Wall of Content"></video>
+    <div class="reel-ph" aria-hidden="true">
+      <div class="reel-play fx pop"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></div>
+      <h1 data-split>Showreel<span class="acc">.</span></h1>
+      <p class="lead fx">Die Wall of Content in Aktion – das Video folgt in Kürze.</p>
+    </div>
+  </section>
+
+  <!-- 3 Problem & Idee -->
   <section class="slide" data-sec="intro">
     <div class="eyebrow fx">Problem &amp; Idee</div>
     <p class="statement" data-split>Auf Events entstehen hunderte Momente – <span class="gone">und landen ungesehen auf den Handys der Gäste.</span></p>
@@ -897,7 +918,18 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     });
   }
 
-  function enter(s) { if (s.contains(fid)) fidRun(); countUp(s); }
+  /* ---------- Showreel: spielt nur, solange die Folie aktiv ist ---------- */
+  const reel = $('reel'), reelSlide = reel.closest('.slide');
+  reel.addEventListener('loadeddata', () => reelSlide.classList.add('has-video'));
+  reel.addEventListener('error', () => reelSlide.classList.remove('has-video')); // Datei fehlt -> Platzhalter
+  function reelEnter() {
+    if (reel.preload !== 'auto') { reel.preload = 'auto'; reel.load(); }
+    try { reel.currentTime = 0; } catch (e) { /* noch keine Metadaten */ }
+    const p = reel.play();
+    if (p && p.catch) p.catch(() => {}); // fehlende Datei oder blockiertes Autoplay: Platzhalter bleibt
+  }
+
+  function enter(s) { if (s.contains(fid)) fidRun(); if (s === reelSlide) reelEnter(); countUp(s); }
   function leave(s) { if (s.contains(fid)) fidReset(); s.querySelectorAll('[data-count]').forEach((el) => cancelAnimationFrame(el._raf)); }
 
   /* ---------- Shared-Element-Übergang (FLIP, nur transform) ---------- */
@@ -938,6 +970,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
       a.classList.remove('cur'); a.classList.add('out');
       a.style.setProperty('--dir', to > from ? 1 : -1);
       a.setAttribute('aria-hidden', 'true');
+      if (a === reelSlide) reel.pause();
       clearTimeout(outTimers.get(a));
       outTimers.set(a, setTimeout(() => { a.classList.remove('out', 'on'); leave(a); }, 760));
     }
