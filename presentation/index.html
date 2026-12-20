@@ -66,10 +66,10 @@ img { display: block; }
 /* Masken-Vorhang für Bilder: Rahmen fährt hoch, Bild zählt gegen -> Reveal von unten */
 .reveal { overflow: hidden; }
 .on .reveal { animation: revA 1.05s var(--expo) both; animation-delay: var(--d, 0ms); }
-.on .reveal > img { animation: revB 1.05s var(--expo) both, revZ 1.6s var(--sp-soft) both; animation-delay: var(--d, 0ms); }
+.on .reveal > img { animation: revB 1.05s var(--expo) both, kb 9s cubic-bezier(.15,.6,.3,1) both; animation-delay: var(--d, 0ms); }
 @keyframes revA { from { transform: translate3d(0, 101%, 0); } }
 @keyframes revB { from { transform: translate3d(0, -101%, 0) scale(1.18); } }
-@keyframes revZ { from { scale: 1.12; } }
+@keyframes kb { from { scale: 1.24; } } /* Kamerafahrt: langsames Herauszoomen */
 
 /* Haarlinien, die sich aufziehen */
 .hl { position: relative; }
@@ -109,7 +109,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 .reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; opacity: 0; transition: opacity .6s ease; }
 .reel.has-video video { opacity: 1; }
 .reel.has-video::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; pointer-events: none; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
-.reel-ph { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 7vw; }
+.reel-ph { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 7vw; }
 .reel.has-video .reel-ph { display: none; }
 .reel-ph h1 { margin-top: 5vh; }
 .reel-ph .lead { margin: 3.5vh auto 0; }
@@ -118,7 +118,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 
 /* ---------- 3 Problem ---------- */
 .statement { font-size: clamp(30px, 4.1vw, 74px); font-weight: 650; line-height: 1.08; letter-spacing: -.04em; max-width: 20ch; }
-.statement .gone { color: var(--dim); }
+.statement .gone { color: var(--ink); opacity: .3; }
 .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3vw; margin-top: 8vh; }
 .trio > div { padding-top: 2.6vh; }
 .trio .ic { color: var(--acc); width: 32px; height: 32px; margin-bottom: 1.6vh; }
@@ -180,7 +180,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 .specs dd { font-size: clamp(15px, 1.3vw, 22px); line-height: 1.35; letter-spacing: -.01em; }
 .ports { display: flex; gap: 2.6vw; margin-top: 1.2vh; flex-wrap: wrap; }
 .ports b { display: block; font: 600 clamp(28px, 3.2vw, 56px)/1 var(--font); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-.ports span { font-size: clamp(12px, .95vw, 15px); color: var(--mut); }
+.ports > div > span { font-size: clamp(12px, .95vw, 15px); color: var(--mut); }
 
 /* ---------- 9 Kapitel ---------- */
 .chapter { align-items: flex-start; }
@@ -261,7 +261,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 .lock-hero { width: clamp(56px, 5vw, 92px); height: auto; overflow: visible; }
 .hero-spec { display: flex; align-items: baseline; gap: 2vw; flex-wrap: wrap; margin: 1vh 0 5vh; }
 .hero-spec b { font-size: clamp(40px, 6.4vw, 118px); font-weight: 700; letter-spacing: -.05em; line-height: 1; }
-.hero-spec span { max-width: 34ch; color: var(--mut); font-size: clamp(14px, 1.2vw, 20px); line-height: 1.4; }
+.hero-spec > span { max-width: 34ch; color: var(--mut); font-size: clamp(14px, 1.2vw, 20px); line-height: 1.4; }
 .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2vw; }
 .grid5 > div { padding-top: 2.2vh; }
 .grid5 .ic { color: var(--acc); margin-bottom: 1.4vh; }
@@ -322,7 +322,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 
 /* ---------- 13 Datenschutz ---------- */
 .consent { width: min(100%, 420px); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 26px; padding: 18px; }
-.consent .ph { aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; margin-bottom: 18px; }
+.consent .ph { position: relative; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; margin-bottom: 18px; }
 .consent .ph img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .trow { display: flex; align-items: center; justify-content: space-between; gap: 1em; font-size: clamp(14px, 1.15vw, 18px); font-weight: 600; }
 .tg { position: relative; width: 56px; height: 32px; border-radius: 99px; background: #2c2c2e; flex: none; overflow: hidden; }
@@ -378,6 +378,116 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
   .toast { position: relative; top: 0; right: 0; grid-column: span 12; }
   .hint { display: none; }
 }
+
+
+/* =========================================================================
+   Motion-Paket 2 – weiterhin nur transform/opacity (inkl. der Einzel-
+   Eigenschaften translate/scale/rotate, damit sich Ebenen nicht überschreiben).
+   Ausnahme: einmaliges Strich-Zeichnen kleiner SVG-Icons und des Diagramms.
+   ========================================================================= */
+.sbox { display: inline-block; }
+#cur { display: inline-block; }
+
+/* Kamera: neue Folie fährt heran */
+.slide.cur.on { animation: camIn 1.3s var(--expo) backwards; }
+@keyframes camIn { from { scale: 1.07; } }
+
+/* Parallax-Ebenen beim Folienwechsel: Text langsam, Bildebenen schnell */
+.slide.out :is(h1, h2, .statement, .eyebrow) { translate: calc(var(--dir, 1) * -7vw) 0; transition: translate .8s var(--sp-soft); }
+.slide.out :is(.mosaic, .g-wall, .phones, .fid-stage, .diagram, .dash, .consent, .flow, .feats, .specs, .facts, .grid5, .list6, .road, .trio, .kv, .hero-spec, .ports, .three) {
+  translate: calc(var(--dir, 1) * -16vw) 0; transition: translate .8s var(--sp-soft); }
+.on.cur :is(h2, .statement) { animation: parTxt 1.1s var(--sp-soft) backwards; }
+.on.cur :is(.g-wall, .phones, .fid-stage, .diagram, .dash, .flow, .feats, .specs, .facts, .grid5, .list6, .road, .trio, .kv) { animation: parNear 1.25s var(--sp-soft) backwards; }
+@keyframes parTxt { from { translate: calc(var(--din, 1) * 6vw) 0; } }
+@keyframes parNear { from { translate: calc(var(--din, 1) * 17vw) 0; } }
+
+/* Kinetische Typo: Buchstaben springen einzeln auf */
+.wd { display: inline-block; white-space: nowrap; }
+.ch { display: inline-block; transform-origin: 50% 100%; }
+.on .ch { animation: chUp var(--sp-bounce-d) var(--sp-bounce) both; animation-delay: calc(var(--d, 0ms) + var(--ci, 0) * 40ms); }
+@keyframes chUp { from { opacity: 0; transform: translate3d(0, .55em, 0) rotate(16deg) scale(.35); } }
+.on .dot .ch { animation-name: dotDrop; animation-delay: calc(var(--d, 0ms) + var(--ci, 0) * 40ms + 420ms); }
+@keyframes dotDrop { from { opacity: 0; transform: translate3d(0, -1.3em, 0) scale(.6); } }
+.on.cur.chapter h1 { animation: chapCam 2.2s var(--expo) backwards; transform-origin: 0 50%; }
+@keyframes chapCam { from { scale: 1.6; translate: 0 6vh; } }
+.on.cur.end h1 { animation: endCam 1.8s var(--expo) backwards; }
+@keyframes endCam { from { scale: .55; } }
+
+/* Wort-Morph im Titel: Fotos -> Videos -> Momente -> Content. */
+.rot { display: inline-block; height: 1em; overflow: hidden; vertical-align: bottom; line-height: 1; padding-right: .08em; }
+.rot-in { display: block; transform: translate3d(0, -3em, 0); }
+.rot-in > span { display: block; height: 1em; white-space: nowrap; }
+.on .rot-in { animation: rot 3.6s both; animation-delay: var(--d, 0ms); }
+@keyframes rot {
+  0% { transform: translate3d(0, 1em, 0); animation-timing-function: cubic-bezier(.2,.9,.25,1); }
+  11%, 28% { transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(.75,0,.2,1); }
+  37%, 51% { transform: translate3d(0, -1em, 0); animation-timing-function: cubic-bezier(.75,0,.2,1); }
+  60%, 73% { transform: translate3d(0, -2em, 0); animation-timing-function: cubic-bezier(.6,0,.2,1.3); }
+  86%, 100% { transform: translate3d(0, -3em, 0); }
+}
+
+/* Zahlen-Walzen: Ziffern rollen ein (nur transform) */
+[data-roll] { display: inline-flex; align-items: flex-start; line-height: 1.1em; font-variant-numeric: tabular-nums; }
+.nd { display: inline-block; line-height: 1.1em; }
+.dg { display: inline-block; height: 1.1em; overflow: hidden; line-height: 1.1em; }
+.dg > span { display: block; transform: translate3d(0, calc((var(--n) + 10) * -1.1em), 0); }
+.dg > span > i { display: block; height: 1.1em; font-style: normal; }
+.on .dg > span { animation: roll 1.7s cubic-bezier(.2,.85,.2,1) both; animation-delay: calc(var(--d, 0ms) + 250ms + var(--k, 0) * 110ms); }
+@keyframes roll { from { transform: translate3d(0, 0, 0); } }
+
+/* Icons bauen sich aus Linien auf + Mikro-Animationen */
+.on .ic { animation: icDraw 1.3s cubic-bezier(.55,0,.2,1) backwards; animation-delay: calc(var(--d, 0ms) + 120ms); }
+@keyframes icDraw { from { stroke-dasharray: 100 100; stroke-dashoffset: 100; } to { stroke-dasharray: 100 100; stroke-dashoffset: 0; } }
+.on .ic.spin { animation: icDraw 1.3s cubic-bezier(.55,0,.2,1) backwards, icSpin 3.5s linear infinite; animation-delay: calc(var(--d, 0ms) + 120ms), 1.5s; }
+.on .ic.pulse { animation: icDraw 1.3s cubic-bezier(.55,0,.2,1) backwards, icPulse .9s ease-in-out infinite alternate; animation-delay: calc(var(--d, 0ms) + 120ms), 1.5s; }
+.on .ic.bob { animation: icDraw 1.3s cubic-bezier(.55,0,.2,1) backwards, icBob .8s ease-in-out infinite alternate; animation-delay: calc(var(--d, 0ms) + 120ms), 1.5s; }
+@keyframes icSpin { to { rotate: 360deg; } }
+@keyframes icPulse { to { opacity: .35; scale: .88; } }
+@keyframes icBob { to { translate: 0 -4px; } }
+
+/* Diagramm zeichnet sich */
+.on .diagram .dev { animation: devDraw 1.4s cubic-bezier(.6,0,.2,1) backwards; animation-delay: calc(var(--d, 0ms) + 80ms); }
+@keyframes devDraw { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+.on .diagram .wire { animation: fxFade .8s ease backwards 1.1s; }
+
+/* Titel: Kamera zoomt aus dem Mosaik heraus, Kacheln schweben */
+.on.cur .mosaic { animation: camOut 2.4s var(--expo) backwards; }
+@keyframes camOut { from { scale: 1.3; } }
+.on .mosaic figure { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both, floaty 3.4s ease-in-out infinite alternate; animation-delay: var(--d), calc(var(--d) + 1.2s); }
+.on .phones .shot { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both, floaty 3s ease-in-out infinite alternate; animation-delay: var(--d), calc(var(--d) + 1s); }
+.on .phones .shot:nth-child(2n) { animation-duration: var(--sp-bounce-d), 3.6s; }
+@keyframes floaty { from { translate: 0 0; } to { translate: 0 -12px; } }
+.on .reel video { animation: camOut 3s var(--expo) backwards; }
+
+/* Problem-Folie: "ungesehen" verblasst */
+.on .statement .gone { animation: goneFade 1.8s ease both; animation-delay: 2s; }
+@keyframes goneFade { from { opacity: 1; } }
+
+/* Ablauf: Auslöser-Blitz bei Schritt 2, Ringe an den Punkten */
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 3; }
+.on .flash { animation: flash .7s ease-out both 1.15s; }
+@keyframes flash { 0% { opacity: 0; } 8% { opacity: .5; } 100% { opacity: 0; } }
+.step .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--acc); opacity: 0; }
+.on .step .dot::after { animation: rip .9s cubic-bezier(.2,.7,.3,1) both; animation-delay: calc(var(--d) + 180ms); }
+
+/* Datenschutz: Foto hebt ab, Pill "Auf der Wall" */
+.onwall { position: absolute; right: 10px; top: 10px; }
+.on .onwall { animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both 2.1s; }
+.on .consent .ph img { animation: phLift 1s var(--sp-bounce) both 1.6s; }
+@keyframes phLift { 40% { transform: scale(1.07); } }
+
+/* Showreel: Ton-an-Button, falls der Browser Ton blockiert */
+.reel-poster { position: absolute; inset: 0; overflow: hidden; }
+.reel-poster img { width: 100%; height: 100%; object-fit: cover; }
+.snd { position: absolute; right: 7vw; bottom: 10vh; z-index: 3; display: none; align-items: center; gap: .6em; padding: .75em 1.15em;
+  border-radius: 999px; border: 0; background: #f5f5f7; color: #000; font: 600 13px var(--font); cursor: pointer; }
+.snd svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.need-sound .snd { display: inline-flex; animation: fxPop var(--sp-bounce-d) var(--sp-bounce) both; }
+
+/* Kapitel-Wischer: zwei Ebenen + Kapitelname mit Gegen-Parallax */
+.wipe { display: grid; place-items: center; overflow: hidden; }
+.wipe span { font-size: clamp(60px, 13vw, 250px); font-weight: 700; letter-spacing: -.055em; color: #000; white-space: nowrap; }
+.wipe2 { position: fixed; inset: 0; z-index: 19; background: #141416; transform: translate3d(101%, 0, 0); pointer-events: none; }
 
 /* ?static und reduzierte Bewegung: alles sofort im Endzustand */
 .static *, .static *::before, .static *::after { animation: none !important; transition: none !important; }
@@ -441,13 +551,13 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     <div>
       <img class="logo fx fade" src="img/tecspace-lok-weiss.svg" alt="tecspaze">
       <div class="eyebrow fx">Projektpräsentation</div>
-      <h1 data-split>Wall of<br>Content<span class="acc">.</span></h1>
+      <h1 aria-label="Wall of Content."><span data-split="chars">Wall of</span><br><span class="rot" aria-hidden="true" style="--d:520ms"><span class="rot-in"><span>Fotos</span><span>Videos</span><span>Momente</span><span>Content<span class="acc">.</span></span></span></span></h1>
       <p class="lead fx">Ein großer Bildschirm voller schwebender Bilder und Videos – <b>gefüllt von den Gästen selbst.</b></p>
       <div class="tags fx"><span>Wall</span><span>Fotostation</span><span>Color Hunt &amp; Quiz</span><span>Besucher-App</span><span>Admin-Panel</span></div>
     </div>
     <div class="mosaic">
       <figure class="tall fx pop" style="--d:420ms"><img src="img/station-rahmen.jpg" alt="Fotostation: Rahmen wählen" decoding="async"></figure>
-      <figure class="fx pop" style="--d:300ms"><img src="img/wall-schweben.jpg" alt="Wall mit schwebenden Kacheln" decoding="async"></figure>
+      <figure class="fx pop" style="--d:300ms" data-shared="reel"><img src="img/wall-schweben.jpg" alt="Wall mit schwebenden Kacheln" decoding="async"></figure>
       <figure class="tall fx pop" style="--d:540ms"><img src="img/hunt-farbe.jpg" alt="Color Hunt" decoding="async"></figure>
       <figure class="fx pop" style="--d:380ms"><img src="img/quiz-frage.jpg" alt="Quiz-Frage" decoding="async"></figure>
     </div>
@@ -455,10 +565,12 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 
   <!-- 2 Showreel (vollflächig; Datei presentation/showreel.mp4, Platzhalter solange sie fehlt) -->
   <section class="slide reel" data-sec="intro">
+    <div class="reel-poster" data-shared="reel"><img src="img/wall-schweben.jpg" alt="" decoding="async"></div>
     <video id="reel" src="showreel.mp4" muted playsinline loop preload="none" aria-label="Showreel Wall of Content"></video>
+    <button class="snd" id="snd" type="button"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>Ton an</button>
     <div class="reel-ph" aria-hidden="true">
       <div class="reel-play fx pop"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></div>
-      <h1 data-split>Showreel<span class="acc">.</span></h1>
+      <h1 data-split="chars">Showreel<span class="acc dot">.</span></h1>
       <p class="lead fx">Die Wall of Content in Aktion – das Video folgt in Kürze.</p>
     </div>
   </section>
@@ -541,22 +653,23 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     <div class="eyebrow fx">Funktionen</div>
     <h2 data-split>Mehr als eine <span class="acc">Diashow.</span></h2>
     <div class="feats">
-      <div class="feat hl fx"><span class="n">01</span><svg class="ic"><use href="#i-wall"/></svg><h3>Wall-Layouts</h3><p class="t">Schwebende Kacheln, Bühne oder Mosaik</p></div>
-      <div class="feat hl fx"><span class="n">02</span><svg class="ic" data-shared="cam"><use href="#i-cam"/></svg><h3>Fotostation</h3><p class="t">Rahmen, Countdown, Download per QR</p></div>
-      <div class="feat hl fx"><span class="n">03</span><svg class="ic"><use href="#i-drop"/></svg><h3>Color Hunt</h3><p class="t">5 Fotos in deiner Farbe – Sieger auf der Wall</p></div>
-      <div class="feat hl fx"><span class="n">04</span><svg class="ic"><use href="#i-quiz"/></svg><h3>Quiz</h3><p class="t">Mit Rangliste auf dem iPad</p></div>
-      <div class="feat hl fx"><span class="n">05</span><svg class="ic"><use href="#i-phone"/></svg><h3>Besucher-App</h3><p class="t">Programm, Challenges, Shop-Coupons, Feedback</p></div>
-      <div class="feat hl fx"><span class="n">06</span><svg class="ic"><use href="#i-pin"/></svg><h3>Moments</h3><p class="t">Redaktion postet live vom Handy</p></div>
-      <div class="feat hl fx"><span class="n">07</span><svg class="ic"><use href="#i-live"/></svg><h3>Livestream</h3><p class="t">OBS streamt per RTMP direkt auf die Wall</p></div>
-      <div class="feat hl fx"><span class="n">08</span><svg class="ic"><use href="#i-disc"/></svg><h3>Läuft gerade</h3><p class="t">Songtitel &amp; Cover als drehende Platte</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>01</span><svg class="ic"><use href="#i-wall"/></svg><h3>Wall-Layouts</h3><p class="t">Schwebende Kacheln, Bühne oder Mosaik</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>02</span><span class="sbox" data-shared="cam"><svg class="ic"><use href="#i-cam"/></svg></span><h3>Fotostation</h3><p class="t">Rahmen, Countdown, Download per QR</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>03</span><svg class="ic bob"><use href="#i-drop"/></svg><h3>Color Hunt</h3><p class="t">5 Fotos in deiner Farbe – Sieger auf der Wall</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>04</span><svg class="ic"><use href="#i-quiz"/></svg><h3>Quiz</h3><p class="t">Mit Rangliste auf dem iPad</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>05</span><svg class="ic"><use href="#i-phone"/></svg><h3>Besucher-App</h3><p class="t">Programm, Challenges, Shop-Coupons, Feedback</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>06</span><svg class="ic bob"><use href="#i-pin"/></svg><h3>Moments</h3><p class="t">Redaktion postet live vom Handy</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>07</span><svg class="ic pulse"><use href="#i-live"/></svg><h3>Livestream</h3><p class="t">OBS streamt per RTMP direkt auf die Wall</p></div>
+      <div class="feat hl fx"><span class="n" data-roll>08</span><svg class="ic spin"><use href="#i-disc"/></svg><h3>Läuft gerade</h3><p class="t">Songtitel &amp; Cover als drehende Platte</p></div>
     </div>
   </section>
 
   <!-- 5 Ablauf -->
   <section class="slide" data-sec="produkt">
+    <div class="flash" aria-hidden="true"></div>
     <div class="eyebrow fx">Ablauf an der Fotostation</div>
     <div class="headrow">
-      <svg class="ic bigic" data-shared="cam" style="color:var(--acc)"><use href="#i-cam"/></svg>
+      <span class="sbox" data-shared="cam"><svg class="ic bigic" style="color:var(--acc)"><use href="#i-cam"/></svg></span>
       <h2 data-split>Vom Klick zur <span class="acc">Wall.</span></h2>
     </div>
     <div class="flow">
@@ -604,9 +717,9 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
         <div class="eyebrow fx">Technik</div>
         <h2 data-split>Schlank. Lokal. <span class="acc">Startklar.</span></h2>
         <div class="ports fx">
-          <div><b>3000</b><span>HTTP</span></div>
-          <div><b>3443</b><span>HTTPS (Kamera)</span></div>
-          <div><b>1935</b><span>RTMP</span></div>
+          <div><b data-roll>3000</b><span>HTTP</span></div>
+          <div><b data-roll>3443</b><span>HTTPS (Kamera)</span></div>
+          <div><b data-roll>1935</b><span>RTMP</span></div>
         </div>
       </div>
       <dl class="specs">
@@ -623,7 +736,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
   <!-- 9 Kapitel Sicherheit -->
   <section class="slide chapter" data-sec="sicherheit">
     <div class="eyebrow fx">Kapitel 2</div>
-    <h1 data-split>Sicherheit<span class="acc">.</span></h1>
+    <h1 data-split="chars"><span data-shared="sec">Sicherheit</span><span class="acc dot">.</span></h1>
     <div class="three">
       <span class="fx"><b>Zwei Faktoren</b> für jeden Admin</span>
       <span class="fx"><b>Verschlüsselt</b> gespeichert</span>
@@ -666,7 +779,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
         <div class="replay">Klicken zum Wiederholen</div>
       </div>
       <div>
-        <div class="eyebrow fx">Sicherheit <span class="muted">· Anmeldung · Pflicht für alle Admins</span></div>
+        <div class="eyebrow"><span class="sbox" data-shared="sec" data-mode="src">Sicherheit</span> <span class="muted fx" style="display:inline-block">· Anmeldung · Pflicht für alle Admins</span></div>
         <h2 data-split>Passwort.<br><span class="acc">Plus Handy.</span></h2>
         <p class="lead fx">Zwei-Faktor-Anmeldung per <b>Passkey</b> (Face ID, Fingerabdruck, PIN) oder <b>Authenticator-App</b>. Keine SMS.</p>
         <div class="facts">
@@ -685,14 +798,14 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
   <section class="slide" data-sec="sicherheit">
     <div class="eyebrow fx">Sicherheit <span class="muted">· Daten &amp; Server</span></div>
     <div class="headrow" style="margin-bottom:3vh;align-items:center">
-      <svg class="lock-hero" data-shared="lock" viewBox="0 0 48 60" aria-hidden="true">
+      <span class="sbox" data-shared="lock"><svg class="lock-hero" viewBox="0 0 48 60" aria-hidden="true">
         <path d="M13 28V18a11 11 0 0 1 22 0v10" fill="none" stroke="#f5f5f7" stroke-width="5.5" stroke-linecap="round"/>
         <g><rect x="5" y="26" width="38" height="30" rx="8" fill="#f5f5f7"/><circle cx="24" cy="39" r="4" fill="#000"/><rect x="22.2" y="40" width="3.6" height="8" rx="1.8" fill="#000"/></g>
-      </svg>
+      </svg></span>
       <h2 data-split>Verschlüsselt. <span class="acc">Gehärtet.</span></h2>
     </div>
     <div class="hero-spec fx">
-      <b>AES-256-GCM</b>
+      <b data-shared="aes" data-roll>AES-256-GCM</b>
       <span>für Datenbank, HTTPS-Schlüssel, Protokoll und Sicherungen – der Schlüssel liegt getrennt im macOS-Schlüsselbund.</span>
     </div>
     <div class="grid5">
@@ -721,15 +834,15 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
         </div>
       </div>
 
-      <div class="pnl kpi fx" style="--d:300ms"><div class="num"><span data-count="37">37</span></div><div class="sub">automatische Tests</div></div>
+      <div class="pnl kpi fx" style="--d:300ms"><div class="num"><span data-roll>37</span></div><div class="sub">automatische Tests</div></div>
       <div class="pnl kpi fx" style="--d:380ms"><div class="num"><span class="zero">0</span></div><div class="sub">Schwachstellen laut npm audit</div></div>
-      <div class="pnl kpi fx" style="--d:460ms"><div class="num"><span data-count="256">256</span><small>Bit</small></div><div class="sub">Sitzungs-Tokens, nur als Hash gespeichert</div></div>
-      <div class="pnl kpi fx" style="--d:540ms"><div class="num"><span data-count="30">30</span><small>Min</small></div><div class="sub">bis zur automatischen Abmeldung</div></div>
+      <div class="pnl kpi fx" style="--d:460ms"><div class="num"><span data-roll>256</span><small>Bit</small></div><div class="sub">Sitzungs-Tokens, nur als Hash gespeichert</div></div>
+      <div class="pnl kpi fx" style="--d:540ms"><div class="num"><span data-roll>30</span><small>Min</small></div><div class="sub">bis zur automatischen Abmeldung</div></div>
 
       <div class="pnl layers fx" style="--d:620ms">
         <h4>Schutzschichten <span>Status</span></h4>
         <div class="lay" style="--d:800ms"><span>Zwei-Faktor (Passkey / App)</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
-        <div class="lay" style="--d:920ms"><span>AES-256-GCM</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
+        <div class="lay" style="--d:920ms"><span class="sbox" data-shared="aes" data-mode="src">AES-256-GCM</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
         <div class="lay" style="--d:1040ms"><span>CSP, Header, Rate-Limits</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
         <div class="lay" style="--d:1160ms"><span>Upload-Prüfung</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
         <div class="lay" style="--d:1280ms"><span>Kontosperre bei Fehlversuchen</span><div class="bar"><i></i></div><span class="pill"><i></i>aktiv</span></div>
@@ -765,7 +878,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
         <div class="eyebrow fx">Datenschutz &amp; Moderation</div>
         <h2 data-split>Die Gäste <span class="acc">entscheiden.</span></h2>
         <div class="consent fx pop" style="--d:500ms">
-          <div class="ph"><img src="img/station-rahmen.jpg" alt="Fotostation" decoding="async"></div>
+          <div class="ph"><img src="img/station-rahmen.jpg" alt="Fotostation" decoding="async"><span class="pill acc onwall"><i></i>Auf der Wall</span></div>
           <div class="trow"><span>Mein Foto auf der Wall anzeigen</span><span class="tg" aria-hidden="true"></span></div>
           <div class="t2">Ohne diesen Haken kann der Server das Foto nicht auf die Wall legen.</div>
         </div>
@@ -789,24 +902,25 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
         <h2 data-split>Was als <span class="acc">Nächstes</span> kommt.</h2>
       </div>
       <div class="road">
-        <div class="hl fx side"><span class="k">01</span><div><h3>Verbund-Wall</h3><p class="t">Mehrere iPads nebeneinander als eine große Wall – noch experimentell</p></div></div>
-        <div class="hl fx side"><span class="k">02</span><div><h3>Praxistest Sicherheit</h3><p class="t">Passkey per echtem iPhone/Android, echte Authenticator-App, Mac-Schlüsselbund</p></div></div>
-        <div class="hl fx side"><span class="k">03</span><div><h3>Weitere Systeme</h3><p class="t">Betrieb unter Windows ist bisher nicht getestet</p></div></div>
-        <div class="hl fx side"><span class="k">04</span><div><h3>Routine</h3><p class="t">Schlüssel alle 90 Tage rotieren, Passwörter und Stream-Keys erneuern</p></div></div>
+        <div class="hl fx side"><span class="k" data-roll>01</span><div><h3>Verbund-Wall</h3><p class="t">Mehrere iPads nebeneinander als eine große Wall – noch experimentell</p></div></div>
+        <div class="hl fx side"><span class="k" data-roll>02</span><div><h3>Praxistest Sicherheit</h3><p class="t">Passkey per echtem iPhone/Android, echte Authenticator-App, Mac-Schlüsselbund</p></div></div>
+        <div class="hl fx side"><span class="k" data-roll>03</span><div><h3>Weitere Systeme</h3><p class="t">Betrieb unter Windows ist bisher nicht getestet</p></div></div>
+        <div class="hl fx side"><span class="k" data-roll>04</span><div><h3>Routine</h3><p class="t">Schlüssel alle 90 Tage rotieren, Passwörter und Stream-Keys erneuern</p></div></div>
       </div>
     </div>
   </section>
 
   <!-- 15 Danke -->
   <section class="slide end" data-sec="ende">
-    <h1 data-split>Danke<span class="acc">.</span></h1>
+    <h1 data-split="chars">Danke<span class="acc dot">.</span></h1>
     <p class="lead fx" style="--d:600ms">Fragen? Ausprobieren? Einfach Foto machen.</p>
     <img class="fx fade" style="--d:900ms" src="img/tecspace-lok-weiss.svg" alt="tecspaze">
   </section>
 
 </main>
 
-<div class="wipe" id="wipe"></div>
+<div class="wipe2" id="wipe2"></div>
+<div class="wipe" id="wipe"><span id="wipeLbl"></span></div>
 <div class="hud">
   <div class="brand"><img src="img/tecspace-lok-weiss.svg" alt="">Wall of Content</div>
   <div class="counter">
@@ -815,7 +929,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     <button class="nav" id="next" aria-label="Nächste Folie"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div>
-<div class="hint" id="hint">← → oder Leertaste · F für Vollbild</div>
+<div class="hint" id="hint">← → oder Leertaste · F Vollbild · M Ton</div>
 
 <script>
 (() => {
@@ -853,8 +967,48 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     root.style.setProperty(`--sp-${k}-d`, SP[k].d + 'ms');
   }
 
-  /* ---------- Text in Wörter mit Maske zerlegen ---------- */
-  document.querySelectorAll('[data-split]').forEach((el) => {
+  /* ---------- Zahlen-Walzen ---------- */
+  document.querySelectorAll('[data-roll]').forEach((el) => {
+    const txt = el.textContent;
+    el.setAttribute('aria-label', txt); el.textContent = '';
+    let k = 0;
+    for (const ch of txt) {
+      const sp = document.createElement('span');
+      sp.setAttribute('aria-hidden', 'true');
+      if (/\d/.test(ch)) {
+        sp.className = 'dg'; sp.style.setProperty('--n', ch); sp.style.setProperty('--k', k++);
+        sp.innerHTML = '<span>' + '0123456789'.repeat(2).split('').map((d) => '<i>' + d + '</i>').join('') + '</span>';
+      } else { sp.className = 'nd'; sp.textContent = ch; }
+      el.appendChild(sp);
+    }
+  });
+
+  /* ---------- Diagramm: Striche normieren, damit sie sich zeichnen lassen ---------- */
+  document.querySelectorAll('.diagram .dev').forEach((e) => e.setAttribute('pathLength', '1'));
+
+  /* ---------- Text in Wörter (Maske) oder Buchstaben (kinetisch) zerlegen ---------- */
+  document.querySelectorAll('[data-split="chars"]').forEach((el) => {
+    let ci = 0;
+    const label = el.textContent.replace(/\s+/g, ' ').trim();
+    const walk = (node) => {
+      [...node.childNodes].forEach((ch) => {
+        if (ch.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          ch.textContent.split(/(\s+)/).forEach((p) => {
+            if (!p) return;
+            if (/^\s+$/.test(p)) { frag.appendChild(document.createTextNode(p)); return; }
+            const wd = document.createElement('span'); wd.className = 'wd';
+            for (const c of p) { const s = document.createElement('span'); s.className = 'ch'; s.textContent = c; s.style.setProperty('--ci', ci++); wd.appendChild(s); }
+            frag.appendChild(wd);
+          });
+          ch.replaceWith(frag);
+        } else if (ch.nodeType === 1 && ch.tagName !== 'BR') walk(ch);
+      });
+    };
+    walk(el);
+    el.setAttribute('aria-label', label);
+  });
+  document.querySelectorAll('[data-split]:not([data-split="chars"])').forEach((el) => {
     let wi = 0;
     const walk = (node) => {
       [...node.childNodes].forEach((ch) => {
@@ -902,38 +1056,82 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
   }
   fid.addEventListener('click', fidRun);
 
-  /* ---------- hochzählende Zahlen ---------- */
-  function countUp(slide) {
-    slide.querySelectorAll('[data-count]').forEach((el, idx) => {
-      cancelAnimationFrame(el._raf);
-      const to = +el.dataset.count;
-      if (calm) { el.textContent = to; return; }
-      const t0 = performance.now() + 500 + idx * 90, dur = 1500;
-      el.textContent = '0';
-      const step = (now) => {
-        const p = Math.min(1, Math.max(0, (now - t0) / dur));
-        el.textContent = Math.round(to * (1 - Math.pow(1 - p, 4)));
-        if (p < 1) el._raf = requestAnimationFrame(step);
-      };
-      el._raf = requestAnimationFrame(step);
-    });
-  }
-
   /* ---------- Showreel: spielt nur, solange die Folie aktiv ist ---------- */
   const reel = $('reel'), reelSlide = reel.closest('.slide');
   reel.addEventListener('loadeddata', () => reelSlide.classList.add('has-video'));
   reel.addEventListener('error', () => reelSlide.classList.remove('has-video')); // Datei fehlt -> Platzhalter
+  // Ton: Betreten per Taste/Klick zählt als Nutzer-Geste -> mit Ton. Blockt der Browser,
+  // läuft das Video stumm weiter und ein "Ton an"-Button erscheint. Verlassen blendet leise aus.
+  const isStatic = /[?&]static\b/.test(location.search);
+  let volRaf = 0;
+  function fadeVol(to, ms, done) {
+    cancelAnimationFrame(volRaf);
+    const from = reel.volume, t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / ms);
+      reel.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+      if (p < 1) volRaf = requestAnimationFrame(step); else if (done) done();
+    };
+    volRaf = requestAnimationFrame(step);
+  }
   function reelEnter() {
+    if (isStatic) return;
+    cancelAnimationFrame(volRaf); reelLeaving = false;
     if (reel.preload !== 'auto') { reel.preload = 'auto'; reel.load(); }
     try { reel.currentTime = 0; } catch (e) { /* noch keine Metadaten */ }
-    const p = reel.play();
-    if (p && p.catch) p.catch(() => {}); // fehlende Datei oder blockiertes Autoplay: Platzhalter bleibt
+    // Start erst nach dem Bild-Flug, damit Video-Dekodierung und Flug nicht um Rechenzeit konkurrieren
+    clearTimeout(reelTimer);
+    reelTimer = setTimeout(reelStart, calm ? 0 : 650);
   }
+  let reelTimer = 0;
+  function reelStart() {
+    if (slides[cur] !== reelSlide) return;
+    const ua = navigator.userActivation;
+    if (ua && !ua.hasBeenActive) return playMuted(); // noch keine Taste/Klick: Browser würde Ton blocken
+    reel.muted = false; reel.volume = 0;
+    const p = reel.play();
+    if (!p || !p.then) return;
+    p.then(() => { reelSlide.classList.remove('need-sound'); fadeVol(1, 700); })
+     .catch(() => { if (!reel.error && slides[cur] === reelSlide) playMuted(); }); // fehlende Datei -> Platzhalter
+  }
+  function playMuted() {
+    cancelAnimationFrame(volRaf);
+    reel.muted = true; reel.volume = 1;
+    reelSlide.classList.add('need-sound');
+    const p = reel.play(); if (p && p.catch) p.catch(() => {});
+  }
+  // Manche Browser starten mit Ton und pausieren dann selbst, sobald es hörbar wird -> stumm weiter
+  reel.addEventListener('pause', () => {
+    if (slides[cur] === reelSlide && !reel.muted && !reelLeaving && !reel.error) playMuted();
+  });
+  let reelLeaving = false;
+  function reelLeave() {
+    clearTimeout(reelTimer);
+    cancelAnimationFrame(volRaf);
+    if (reel.paused) return;
+    reelLeaving = true;
+    fadeVol(0, 650, () => { reel.pause(); reelLeaving = false; });
+  }
+  function soundOn() {
+    reel.muted = false; reel.volume = 0; fadeVol(1, 500);
+    reelSlide.classList.remove('need-sound');
+    if (reel.paused) reel.play().catch(() => {});
+  }
+  $('snd').addEventListener('click', (e) => { e.stopPropagation(); soundOn(); });
 
-  function enter(s) { if (s.contains(fid)) fidRun(); if (s === reelSlide) reelEnter(); countUp(s); }
-  function leave(s) { if (s.contains(fid)) fidReset(); s.querySelectorAll('[data-count]').forEach((el) => cancelAnimationFrame(el._raf)); }
+  function enter(s) { if (s.contains(fid)) fidRun(); if (s === reelSlide) reelEnter(); }
+  function leave(s) { if (s.contains(fid)) fidReset(); }
 
-  /* ---------- Shared-Element-Übergang (FLIP, nur transform) ---------- */
+  /* ---------- Shared-Element-Flüge (FLIP, nur transform) ----------
+     Ziel-Position wird aus dem Layout gelesen (offset*), damit laufende
+     Einblend-Transforms der neuen Folie die Messung nicht verfälschen. */
+  function layoutRect(el, slide) {
+    if (!(el instanceof HTMLElement)) return el.getBoundingClientRect();
+    let x = 0, y = 0, e = el;
+    while (e && e !== slide) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+    if (e !== slide) return el.getBoundingClientRect();
+    return { left: x - slide.scrollLeft, top: y - slide.scrollTop, width: el.offsetWidth, height: el.offsetHeight };
+  }
   function prepareShared(a, b) {
     if (calm) return () => {};
     const pairs = [];
@@ -943,21 +1141,44 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
       if (tgt && r0.width) pairs.push([el, tgt, r0]);
     });
     return () => pairs.forEach(([el, tgt, r0]) => {
-      const r1 = tgt.getBoundingClientRect();
+      const r1 = layoutRect(tgt, b);
       if (!r1.width) return;
-      const c = tgt.cloneNode(true);
-      c.removeAttribute('data-shared');
-      Object.assign(c.style, { position: 'fixed', left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px',
-        margin: 0, zIndex: 30, transformOrigin: '0 0', pointerEvents: 'none', willChange: 'transform' });
+      const srcMode = tgt.dataset.mode === 'src';
+      const c = (srcMode ? el : tgt).cloneNode(true);
+      c.removeAttribute('data-shared'); c.removeAttribute('data-mode'); c.removeAttribute('id');
+      const base = { position: 'fixed', right: 'auto', bottom: 'auto', margin: 0, zIndex: 30, transformOrigin: '0 0',
+        pointerEvents: 'none', willChange: 'transform', visibility: 'visible', translate: 'none', scale: 'none' };
+      let kf, img = null, imgKf = null, timing;
+      if (srcMode) { // Quelle fliegt (z. B. große Überschrift schrumpft in die Dachzeile)
+        const cs = getComputedStyle(el);
+        Object.assign(c.style, base, { left: r0.left + 'px', top: r0.top + 'px', width: r0.width + 'px', height: r0.height + 'px',
+          font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight, color: cs.color, whiteSpace: 'nowrap', display: 'block' });
+        const s = r1.width / r0.width;
+        const dx = r1.left - r0.left, dy = r1.top + r1.height / 2 - r0.top - r0.height * s / 2;
+        kf = [{ transform: 'none' }, { transform: `translate(${dx}px, ${dy}px) scale(${s})` }];
+        timing = { duration: Math.max(900, SP.soft.d), easing: SP.soft.e };
+      } else {
+        Object.assign(c.style, base, { left: r1.left + 'px', top: r1.top + 'px', width: r1.width + 'px', height: r1.height + 'px' });
+        const sx = r0.width / r1.width, sy = r0.height / r1.height;
+        if (Math.abs(sx / sy - 1) < 0.08) {
+          const dx = r0.left - r1.left, dy = r0.top - r1.top + (r0.height - r1.height * sx) / 2;
+          kf = [{ transform: `translate(${dx}px, ${dy}px) scale(${sx})` }, { transform: 'none' }];
+          timing = { duration: SP.bounce.d, easing: SP.bounce.e };
+        } else { // Bild wächst zur Vollfläche: Rahmen skaliert, Bild zählt gegen (kein Verzerren)
+          c.style.overflow = 'hidden';
+          kf = [{ transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${sx}, ${sy})` }, { transform: 'none' }];
+          img = c.querySelector('img');
+          const u = Math.max(sx, sy);
+          imgKf = [{ transform: `scale(${u / sx}, ${u / sy})` }, { transform: 'none' }];
+          timing = { duration: Math.max(1000, SP.soft.d), easing: SP.soft.e };
+        }
+      }
       document.body.appendChild(c);
       tgt.style.visibility = 'hidden'; el.style.visibility = 'hidden';
-      const s = r0.width / r1.width;
-      const anim = c.animate([
-        { transform: `translate(${r0.left - r1.left}px, ${r0.top - r1.top}px) scale(${s})` },
-        { transform: 'none' }
-      ], { duration: SP.bounce.d, easing: SP.bounce.e });
+      const anim = c.animate(kf, timing);
+      if (img) img.animate(imgKf, timing);
       anim.onfinish = anim.oncancel = () => { tgt.style.visibility = ''; c.remove(); };
-      setTimeout(() => { el.style.visibility = ''; }, 900);
+      setTimeout(() => { el.style.visibility = ''; }, timing.duration + 50);
     });
   }
 
@@ -971,12 +1192,13 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
       a.classList.remove('cur'); a.classList.add('out');
       a.style.setProperty('--dir', to > from ? 1 : -1);
       a.setAttribute('aria-hidden', 'true');
-      if (a === reelSlide) reel.pause();
+      if (a === reelSlide) reelLeave();
       clearTimeout(outTimers.get(a));
       outTimers.set(a, setTimeout(() => { a.classList.remove('out', 'on'); leave(a); }, 760));
     }
     clearTimeout(outTimers.get(b));
     b.classList.remove('out');
+    b.style.setProperty('--din', to >= from ? 1 : -1);
     if (b.classList.contains('on')) { b.classList.remove('on'); void b.offsetWidth; }
     b.classList.add('cur', 'on');
     b.setAttribute('aria-hidden', 'false');
@@ -984,6 +1206,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     if (runShared) runShared();
     cur = to;
     $('cur').textContent = pad(to + 1);
+    if (!calm && from >= 0) $('cur').animate([{ transform: `translate3d(0, ${to > from ? 70 : -70}%, 0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: SP.soft.d, easing: SP.soft.e });
     $('prog').style.transform = `scaleX(${(to + 1) / n})`;
     history.replaceState(null, '', '#' + (to + 1));
   }
@@ -993,18 +1216,28 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     const from = cur;
     const sectionChange = from >= 0 && slides[from].dataset.sec !== slides[i].dataset.sec && !calm;
     if (!sectionChange) return swap(from, i);
-    // Kapitelwechsel: vollflächiger Akzent-Wischer (ein einziger Layer, nur transform)
+    // Kapitelwechsel: zwei vollflächige Ebenen (dunkel + Akzent) mit Kapitelname, nur transform
     busy = true;
     const dir = i > from ? 1 : -1;
-    const w = $('wipe');
-    const anim = w.animate([
+    const NAMES = { intro: 'Intro', produkt: 'Produkt', sicherheit: 'Sicherheit', ende: 'Ausblick' };
+    $('wipeLbl').textContent = NAMES[slides[i].dataset.sec] || '';
+    const kf = [
       { transform: `translate3d(${101 * dir}%,0,0)` },
       { transform: 'translate3d(0,0,0)', offset: .42, easing: 'cubic-bezier(.3,0,.2,1)' },
-      { transform: 'translate3d(0,0,0)', offset: .5 },
+      { transform: 'translate3d(0,0,0)', offset: .55 },
       { transform: `translate3d(${-101 * dir}%,0,0)` }
-    ], { duration: 900, easing: 'cubic-bezier(.7,0,.3,1)' });
-    setTimeout(() => swap(from, i), 400);
-    anim.onfinish = anim.oncancel = () => { busy = false; };
+    ];
+    const ease = 'cubic-bezier(.7,0,.3,1)';
+    $('wipe2').animate(kf, { duration: 1150, easing: ease });
+    const anim = $('wipe').animate(kf, { duration: 1000, delay: 80, easing: ease });
+    $('wipeLbl').animate([
+      { transform: `translate3d(${28 * dir}vw,0,0)`, opacity: 0 },
+      { opacity: 1, offset: .35 }, { opacity: 1, offset: .62 },
+      { transform: `translate3d(${-28 * dir}vw,0,0)`, opacity: 0 }
+    ], { duration: 1000, delay: 80, easing: 'cubic-bezier(.4,0,.2,1)' });
+    setTimeout(() => swap(from, i), 520);
+    setTimeout(() => { busy = false; }, 1180);
+    anim.oncancel = () => { busy = false; };
   }
   slides.forEach((s) => s.setAttribute('aria-hidden', 'true'));
   const next = () => go(cur + 1), prev = () => go(cur - 1);
@@ -1019,6 +1252,7 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(k)) { e.preventDefault(); prev(); }
     else if (k === 'Home') go(0);
     else if (k === 'End') go(n - 1);
+    else if ((k === 'm' || k === 'M') && slides[cur] === reelSlide) { if (reel.muted) soundOn(); else { reel.muted = true; reelSlide.classList.add('need-sound'); } }
     else if (k === 'f' || k === 'F') { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen?.(); }
     else return;
     hint.classList.add('gone'); clearTimeout(hintTimer);
@@ -1038,6 +1272,17 @@ code, .mono { font-family: var(--mono); font-size: .92em; color: var(--ink); }
     if (s && s.scrollHeight > s.clientHeight + 4) return;
     wheelLock = Date.now() + 900; e.deltaY > 0 ? next() : prev();
   }, { passive: true });
+
+  // Vorwärmen im Leerlauf: Bilder vorab dekodieren und Showreel puffern,
+  // damit der erste Besuch einer Folie nicht ruckelt (schwache Laptops).
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+  setTimeout(() => idle(async () => {
+    for (const img of document.querySelectorAll('.deck img')) {
+      try { await img.decode(); } catch (e) { /* Bild fehlt – egal */ }
+      await new Promise((r) => idle(r));
+    }
+    if (!isStatic && reel.preload !== 'auto') { reel.preload = 'auto'; reel.load(); }
+  }), 1500);
 
   window.addEventListener('hashchange', () => go((parseInt(location.hash.slice(1), 10) || 1) - 1));
   go(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
